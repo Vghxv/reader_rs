@@ -1,6 +1,7 @@
 # reader_rs: PDF notes linked to highlights
 
-Read local PDFs in Brave (or any Chromium browser). Select text and press **N** to write a note on it.
+Read local PDFs in Brave (or any Chromium browser). Select text and press **N** to write a note on it,
+or use the small bar that appears under the selection (Note, Highlight, Ask, and the four colours).
 Each note stays tied to its highlight. Hover a note and its highlight lights up, and the other way around.
 Notes are saved next to the PDF as `paper.pdf.notes.json`. Everything works offline.
 
@@ -9,7 +10,8 @@ There are two ways to look at the notes. Press **V** to switch:
 - **Margin**: each note sits beside its highlight and scrolls with the page.
 - **Document**: all notes as one continuous text in reading order. You can write free-standing thoughts
   between them. Moving the cursor into a note brings its highlight into view; scrolling the PDF brings
-  the matching notes into view.
+  the matching notes into view. Drag the divider to make it wider or narrower (or focus it and use
+  `←`/`→`).
 
 Also in the viewer:
 
@@ -25,7 +27,8 @@ Also in the viewer:
 - **Ask Google AI**: select text, right-click → *Ask Google AI*, or press `A`. Google's AI Mode answer
   opens in the sidebar. This is the only feature that goes online.
 - **On/off**: the switch in the extension's toolbar popup turns the takeover off, so PDFs open in
-  Brave's own viewer again (and the current tab switches over).
+  Brave's own viewer again (and the current tab switches over). The popup also has a box to open a
+  PDF by its path and a list of recently opened PDFs (these still open with notes when the switch is off).
 
 ## Setup (once)
 
@@ -38,7 +41,8 @@ Also in the viewer:
 
    This writes `~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.reader_rs.host.json`.
    It points at the binary's current location, so run `install` again if you move the binary.
-   Use `--browser chromium` or `--browser chrome` for other browsers.
+   Use `--browser chromium` or `--browser chrome` for other browsers (repeat the flag for several).
+   `reader_rs uninstall` removes the registration and the desktop entry again.
 
 2. In Brave open `brave://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the
    `extension` folder.
@@ -46,7 +50,9 @@ Also in the viewer:
 3. In the extension's **Details**, turn on **Allow access to file URLs**.
 
 4. Open any local PDF (drag it into a tab, `reader_rs open paper.pdf`, or the extension's toolbar popup).
-   The popup also shows whether both setup steps worked.
+   The popup also shows whether both setup steps worked. `reader_rs open` starts the first of
+   `brave`, `brave-browser`, `chromium`, `google-chrome-stable` or `google-chrome` it finds; set
+   `READER_BROWSER` to use a different command.
 
 ## Keys
 
@@ -57,11 +63,12 @@ Also in the viewer:
 | `A` | Ask Google AI about the selected text |
 | `Esc`, `Enter` | Stop editing (again: show all groups), edit the active note |
 | `J` / `K` | Next / previous note (within the picked group) |
-| `D` or `Delete` | Delete the active note |
-| `U` or `Ctrl+Z`, `Ctrl+R` | Undo, redo (note changes: new, delete, colour, typing, colour names) |
+| `D`, `Delete` or `Backspace` | Delete the active note |
+| `Ctrl+Shift+Backspace` | Delete the note you're typing in |
+| `U` or `Ctrl+Z`, `Ctrl+R` | Undo, redo (note changes: new, delete, colour, typing, colour names). `Ctrl+Y` and `Ctrl+Shift+Z` also redo |
 | `V`, `\` | Switch view, hide notes |
 | `B`, `G`, `P`, `T` | Bookmarks, Groups, go to page, dark/light pages |
-| `Ctrl` `+` `−` `0` | Zoom in, out, fit width |
+| `Ctrl` `+` `−` `0` | Zoom in, out, fit width (`Ctrl` + scroll wheel also zooms) |
 | `?` | All shortcuts |
 
 Document view adds: `↑`/`↓` move between notes; `Enter` on an empty last line starts a free-standing
@@ -75,7 +82,8 @@ Notes support Markdown and math: `**bold**`, lists, `` `code` ``, `$e^{i\pi}$`, 
   fractions of the page (0–1, from the top-left), so they don't depend on zoom. Tags live in the note
   text itself; colour names are stored as `"color_names": {"yellow": "Claims"}`.
 - `paper.pdf.notes.json.bak`: the previous version, refreshed the first time you save in each session.
-- `paper.pdf.notes.md`: written by **Export** or `reader_rs export paper.pdf`.
+- `paper.pdf.notes.md`: written by the **Export** button (which also copies the Markdown to the
+  clipboard) or `reader_rs export paper.pdf` (add `--stdout` to print it instead of writing the file).
 
 If you rename a PDF, the viewer finds the old notes file by the PDF's fingerprint and offers to move it.
 If the notes file changes while it's open (another tab, a sync tool), autosave pauses and asks before overwriting.
@@ -83,8 +91,8 @@ If the notes file changes while it's open (another tab, a sync tool), autosave p
 ## Development
 
 ```sh
-cargo test                    # Rust: framing, chunking, saving, conflicts, orphans, export, a full host session
-node --test extension/test    # JS: reading order, card layout, selection rects, math parsing
+cargo test                    # Rust: framing, chunking, saving, conflicts, orphans, export, install, a full host session
+node --test extension/test    # JS: reading order, card layout, selection rects, math parsing, tags
 ./scripts/vendor.sh           # re-fetch pinned PDF.js / KaTeX / marked / DOMPurify into extension/vendor
 ./scripts/gen_key.sh          # prints the manifest key and extension ID (key.pem stays out of git)
 ```

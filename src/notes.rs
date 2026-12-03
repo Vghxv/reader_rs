@@ -1,8 +1,8 @@
 //! The notes sidecar file (`book.pdf.notes.json`): model, paths, load/save.
 //!
-//! Coordinates: `rects` are `[x0, y0, x1, y1]` in PDF points at scale 1, measured from the
-//! page's top-left corner (y grows downward), using the page's own /Rotate. They do not
-//! depend on zoom. Pages are 1-based.
+//! Coordinates: `rects` are `[x0, y0, x1, y1]` and `pos.y` is a single value, all as fractions
+//! (0–1) of the rendered page's width and height, measured from its top-left corner (y grows
+//! downward), using the page's own /Rotate. They do not depend on zoom. Pages are 1-based.
 
 use anyhow::{Context, Result, anyhow, bail};
 use serde::{Deserialize, Serialize};
