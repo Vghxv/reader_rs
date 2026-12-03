@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "PDF Notes (reader_rs)",
+  "version": "0.2.0",
+  "description": "Read local PDFs with notes linked to highlights. Notes are saved next to the PDF.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqGJ0c25GpH5DrsDsvAHRzfzaYqpB4uaO572oRpqh7nivKzIydCW4Y35PO1NlyFw64/E1RE8llc58wcIrh40dUFc+DhTbLwEq3FZA36gX4vxv9KnJulgxYI9G3u0BHB/ELXuFpGgwZqZ7DI8XMVm3kJBKWszLTV/YnRCzvfUB5blV0d71UoU50WVU/iXh931pkoIOsnsO5uQbQQF9B5zG6FumeTT16zEc7GCfW7hGhFzDtCjcWDb6cJV2u1LuJG7I/LQFjpg/jxzOrI9Tirs3V9th1U/TqhxwbdztKkcGKUCDO6za4EFhTdd6Gl1+Z/jmLeasB8JF/GS3nAVXRpcCoQIDAQAB",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "nativeMessaging",
+    "webNavigation",
+    "storage",
+    "contextMenus",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "file:///*",
+    "https://*.google.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "PDF Notes"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}

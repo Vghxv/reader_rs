@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF Notes</title>
+  <script src="src/theme_boot.js"></script>
+  <link rel="stylesheet" href="vendor/pdfjs/pdf_viewer.css">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="viewer.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body data-view="margin">
+  <header id="toolbar">
+    <button id="sideBtn" class="icon" aria-label="Sidebar" aria-controls="sidebar" aria-expanded="false" title="Bookmarks (B), groups (G), Google AI (A)">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
+    </button>
+    <h1 id="docTitle">PDF Notes</h1>
+    <span id="filterChip" hidden><span class="dot"></span><span id="filterName"></span><button id="filterClear" aria-label="Show all notes" title="Show all notes (Esc)">×</button></span>
+    <form id="pageNav" title="Go to page (P)">
+      <input id="pageInput" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-label="Page">
+      <span id="pageTotal"></span>
+    </form>
+    <div class="group" aria-label="Zoom">
+      <button id="zoomOut" aria-label="Zoom out" title="Zoom out (Ctrl −)">−</button>
+      <button id="zoomLabel" title="Fit to width (Ctrl 0)">Fit</button>
+      <button id="zoomIn" aria-label="Zoom in" title="Zoom in (Ctrl +)">+</button>
+    </div>
+    <div class="group seg" id="viewToggle" aria-label="Notes view">
+      <button data-view="margin" title="Notes beside their highlights (V)">Margin</button>
+      <button data-view="document" title="All notes as one document (V)">Document</button>
+    </div>
+    <button id="exportBtn" title="Copy all notes as Markdown and save a .notes.md file">Export</button>
+    <button id="themeBtn" class="icon" aria-label="Dark pages" title="Dark pages (T)">
+      <svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></svg>
+      <svg class="sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1v1.6M8 13.4V15M1 8h1.6M13.4 8H15M3 3l1.1 1.1M11.9 11.9 13 13M3 13l1.1-1.1M11.9 4.1 13 3"/></svg>
+    </button>
+    <span id="saveStatus" aria-live="polite"></span>
+    <button id="helpBtn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+  </header>
+  <div id="banners"></div>
+
+  <main id="main">
+    <aside id="sidebar" hidden aria-label="Sidebar">
+      <div class="side-tabs" role="tablist">
+        <button role="tab" data-tab="bookmarks" aria-controls="panel-bookmarks" title="Bookmarks (B)">Bookmarks</button>
+        <button role="tab" data-tab="groups" aria-controls="panel-groups" title="Groups (G)">Groups</button>
+        <button role="tab" data-tab="ai" aria-controls="panel-ai" title="Google AI (A)">Google AI</button>
+        <button class="side-close" aria-label="Close sidebar" title="Close">×</button>
+      </div>
+      <div class="side-panel" id="panel-bookmarks" role="tabpanel"><p class="side-empty">Loading bookmarks…</p></div>
+      <div class="side-panel" id="panel-groups" role="tabpanel" hidden></div>
+      <div class="side-panel" id="panel-ai" role="tabpanel" hidden>
+        <form id="aiForm">
+          <input id="aiQuery" type="search" placeholder="Ask Google AI" aria-label="Question for Google AI" autocomplete="off">
+          <button type="button" id="aiOpen" class="icon" aria-label="Open in a new tab" title="Open in a new tab">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4"/></svg>
+          </button>
+        </form>
+        <div id="aiMode" class="seg" aria-label="Answer type">
+          <button data-mode="ai" title="Google's AI Mode answer">AI Mode</button>
+          <button data-mode="web" title="Regular results (may include an AI Overview)">Search</button>
+        </div>
+        <div id="aiEmpty" class="side-empty">
+          <p>Select a word or passage, then right-click and choose <b>Ask Google AI</b>, or press <kbd>A</kbd>.</p>
+          <p>You can also type a question above. Answers come from google.com, so this needs the internet.</p>
+        </div>
+        <iframe id="aiFrame" hidden title="Google AI answer" allow="clipboard-write"></iframe>
+      </div>
+    </aside>
+    <div id="sideSplitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
+    <div id="pdfPane">
+      <div id="viewerContainer">
+        <div id="viewer" class="pdfViewer"></div>
+        <svg id="connectors" hidden aria-hidden="true"></svg>
+        <div id="notesColumn" hidden></div>
+      </div>
+    </div>
+    <div id="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize notes" tabindex="0"></div>
+    <div id="docWrap" hidden>
+      <div id="docBar">
+        <div id="docMode" class="seg" aria-label="Arrange notes">
+          <button data-mode="reading" title="In the order they appear in the PDF">Reading order</button>
+          <button data-mode="tag" title="Under each #tag">By tag</button>
+          <button data-mode="color" title="Under each highlight colour">By colour</button>
+        </div>
+      </div>
+      <div id="docPane"></div>
+    </div>
+  </main>
+
+  <section id="landing" hidden>
+    <h2>Open a PDF to start</h2>
+    <p>Open any PDF on your computer in Brave (drag it into a tab, or use your file manager's “Open with”). It opens here with your notes beside it.</p>
+    <p>From a terminal: <code>reader_rs open paper.pdf</code></p>
+  </section>
+
+  <div id="selBar" hidden role="toolbar" aria-label="Selected text">
+    <button data-color="yellow" aria-label="Yellow (1)" title="Yellow (1)"></button>
+    <button data-color="green" aria-label="Green (2)" title="Green (2)"></button>
+    <button data-color="blue" aria-label="Blue (3)" title="Blue (3)"></button>
+    <button data-color="pink" aria-label="Pink (4)" title="Pink (4)"></button>
+    <button data-act="note" class="act">Note <kbd>N</kbd></button>
+    <button data-act="highlight" class="act">Highlight <kbd>H</kbd></button>
+    <button data-act="ask" class="act" title="Ask Google AI about the selection">Ask <kbd>A</kbd></button>
+  </div>
+
+  <div id="help" hidden role="dialog" aria-label="Keyboard shortcuts">
+    <div class="sheet">
+      <h2>Keyboard</h2>
+      <dl>
+        <dt><kbd>N</kbd></dt><dd>Note on the selected text</dd>
+        <dt><kbd>H</kbd></dt><dd>Highlight the selected text without a note</dd>
+        <dt><kbd>A</kbd></dt><dd>Ask Google AI about the selected text (also on right-click)</dd>
+        <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Highlight colour (recolours the active note if nothing is selected)</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Stop editing; press again to show all groups</dd>
+        <dt><kbd>Enter</kbd></dt><dd>Edit the active note</dd>
+        <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous note (only the picked group, if any)</dd>
+        <dt><kbd>D</kbd> or <kbd>Delete</kbd></dt><dd>Delete the active note</dd>
+        <dt><kbd>U</kbd> or <kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last change to your notes</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>R</kbd></dt><dd>Redo</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>⌫</kbd></dt><dd>Delete the note you're typing in</dd>
+        <dt><kbd>V</kbd></dt><dd>Switch between Margin and Document view</dd>
+        <dt><kbd>\</kbd></dt><dd>Hide or show notes</dd>
+        <dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Bookmarks, Groups (also highlight opacity)</dd>
+        <dt><kbd>P</kbd></dt><dd>Go to page</dd>
+        <dt><kbd>T</kbd></dt><dd>Dark or light pages</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom in, out, fit width</dd>
+      </dl>
+      <h2>In a note</h2>
+      <dl>
+        <dt><kbd>#</kbd>word</dt><dd>Tag the note; it joins that group. Existing tags are suggested as you type</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Document view: move between notes as if they were one text</dd>
+        <dt><kbd>Enter</kbd> on an empty last line</dt><dd>Document view: start a free-standing thought after this note</dd>
+        <dt><kbd>⌫</kbd> in an empty thought</dt><dd>Remove it</dd>
+        <dt><kbd>Ctrl</kbd> <kbd>Home</kbd> / <kbd>End</kbd></dt><dd>First / last note</dd>
+      </dl>
+      <p class="fine">Notes support Markdown and math: <code>**bold**</code>, <code>- list</code>, <code>$e^{i\pi}$</code>, <code>$$\int x\,dx$$</code>.</p>
+    </div>
+  </div>
+  <div id="toast" hidden role="status"></div>
+</body>
+</html>

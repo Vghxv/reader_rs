@@ -1,0 +1,26 @@
+:root { --paper: #fff; --graphite: #2e3338; --pencil: #6b7380; --rule: #c9ced6; --wash: #f3f5f7; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --paper: #2a2f35; --graphite: #e4e7eb; --pencil: #9aa3ae; --rule: #3b424a; --wash: #23282d; } }
+body { width: 340px; margin: 0; padding: 12px 14px; background: var(--paper); color: var(--graphite); font: 13px/1.4 system-ui, sans-serif; }
+label, h2 { display: block; font-weight: 600; font-size: 13px; margin: 0 0 6px; }
+h2 { margin-top: 14px; }
+.row { display: flex; gap: 6px; }
+input { flex: 1; min-width: 0; font: 12px ui-monospace, monospace; padding: 5px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--wash); color: inherit; }
+button { font: inherit; padding: 4px 10px; border: 1px solid var(--graphite); border-radius: 4px; background: var(--graphite); color: var(--paper); cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; }
+#recent a { display: block; padding: 4px 6px; margin: 0 -6px; border-radius: 4px; color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#recent a:hover, #recent a:focus-visible { background: var(--wash); }
+#recent small { color: var(--pencil); }
+#recent .none { color: var(--pencil); }
+#checks li { padding: 3px 0 3px 20px; position: relative; }
+#checks li::before { position: absolute; left: 0; }
+#checks li.ok::before { content: '✓'; color: #2f9e44; }
+#checks li.bad::before { content: '!'; color: #e5484d; font-weight: 700; padding-left: 4px; }
+#checks code { font-size: 11px; background: var(--wash); padding: 0 3px; border-radius: 3px; }
+.switch { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); font-weight: normal; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; }
+.switch .track { flex: none; width: 30px; height: 18px; margin-top: 1px; border-radius: 9px; background: var(--rule); position: relative; transition: background 120ms; }
+.switch .track::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--paper); transition: translate 120ms; }
+.switch input:checked + .track { background: var(--graphite); }
+.switch input:checked + .track::after { translate: 12px 0; }
+.switch input:focus-visible + .track { outline: 2px solid var(--graphite); outline-offset: 2px; }
+.switch small { display: block; color: var(--pencil); font-size: 12px; margin-top: 2px; }

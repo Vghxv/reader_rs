@@ -1,0 +1,100 @@
+# reader_rs: PDF notes linked to highlights
+
+Read local PDFs in Brave (or any Chromium browser). Select text and press **N** to write a note on it.
+Each note stays tied to its highlight. Hover a note and its highlight lights up, and the other way around.
+Notes are saved next to the PDF as `paper.pdf.notes.json`. Everything works offline.
+
+There are two ways to look at the notes. Press **V** to switch:
+
+- **Margin**: each note sits beside its highlight and scrolls with the page.
+- **Document**: all notes as one continuous text in reading order. You can write free-standing thoughts
+  between them. Moving the cursor into a note brings its highlight into view; scrolling the PDF brings
+  the matching notes into view.
+
+Also in the viewer:
+
+- **Groups**: type `#tag` anywhere in a note to put it in a group (a note can have several; existing tags
+  are suggested as you type). The four highlight colours are groups too, and you can name them
+  (yellow = "Claims"). The **Groups** panel (`G`) lists them with counts; pick one to dim everything else,
+  then `J`/`K` step through just that group. Document view can arrange notes **By tag** or **By colour**.
+- **Bookmarks** (`B`): the PDF's own outline. The section you're reading is marked as you scroll.
+- **Page box**: click the page number (or press `P`), type a page, press Enter. Page labels like `iv` work.
+- **Dark pages** (`T`): the pages are inverted to dark grey; highlight colours are not.
+- **Highlight opacity**: a slider at the top of the Groups panel (`G`) makes every highlight lighter
+  or stronger. It applies to all PDFs and to both light and dark pages.
+- **Ask Google AI**: select text, right-click → *Ask Google AI*, or press `A`. Google's AI Mode answer
+  opens in the sidebar. This is the only feature that goes online.
+- **On/off**: the switch in the extension's toolbar popup turns the takeover off, so PDFs open in
+  Brave's own viewer again (and the current tab switches over).
+
+## Setup (once)
+
+1. Build and register the helper. The extension uses it to read and write notes files:
+
+   ```sh
+   cargo build --release
+   ./target/release/reader_rs install            # add --desktop for "Open With → PDF Notes"
+   ```
+
+   This writes `~/.config/BraveSoftware/Brave-Browser/NativeMessagingHosts/com.reader_rs.host.json`.
+   It points at the binary's current location, so run `install` again if you move the binary.
+   Use `--browser chromium` or `--browser chrome` for other browsers.
+
+2. In Brave open `brave://extensions`, turn on **Developer mode**, click **Load unpacked**, and pick the
+   `extension` folder.
+
+3. In the extension's **Details**, turn on **Allow access to file URLs**.
+
+4. Open any local PDF (drag it into a tab, `reader_rs open paper.pdf`, or the extension's toolbar popup).
+   The popup also shows whether both setup steps worked.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| `N` / `H` | Note on / highlight the selected text |
+| `1`–`4` | Highlight colour (recolours the active note when nothing is selected) |
+| `A` | Ask Google AI about the selected text |
+| `Esc`, `Enter` | Stop editing (again: show all groups), edit the active note |
+| `J` / `K` | Next / previous note (within the picked group) |
+| `D` or `Delete` | Delete the active note |
+| `U` or `Ctrl+Z`, `Ctrl+R` | Undo, redo (note changes: new, delete, colour, typing, colour names) |
+| `V`, `\` | Switch view, hide notes |
+| `B`, `G`, `P`, `T` | Bookmarks, Groups, go to page, dark/light pages |
+| `Ctrl` `+` `−` `0` | Zoom in, out, fit width |
+| `?` | All shortcuts |
+
+Document view adds: `↑`/`↓` move between notes; `Enter` on an empty last line starts a free-standing
+thought; `Backspace` in an empty thought removes it; `Ctrl+Home`/`End` go to the first or last note.
+
+Notes support Markdown and math: `**bold**`, lists, `` `code` ``, `$e^{i\pi}$`, `$$\int x\,dx$$`.
+
+## Files next to your PDF
+
+- `paper.pdf.notes.json`: the notes. Plain, pretty-printed JSON in reading order. Positions are
+  fractions of the page (0–1, from the top-left), so they don't depend on zoom. Tags live in the note
+  text itself; colour names are stored as `"color_names": {"yellow": "Claims"}`.
+- `paper.pdf.notes.json.bak`: the previous version, refreshed the first time you save in each session.
+- `paper.pdf.notes.md`: written by **Export** or `reader_rs export paper.pdf`.
+
+If you rename a PDF, the viewer finds the old notes file by the PDF's fingerprint and offers to move it.
+If the notes file changes while it's open (another tab, a sync tool), autosave pauses and asks before overwriting.
+
+## Development
+
+```sh
+cargo test                    # Rust: framing, chunking, saving, conflicts, orphans, export, a full host session
+node --test extension/test    # JS: reading order, card layout, selection rects, math parsing
+./scripts/vendor.sh           # re-fetch pinned PDF.js / KaTeX / marked / DOMPurify into extension/vendor
+./scripts/gen_key.sh          # prints the manifest key and extension ID (key.pem stays out of git)
+```
+
+How it fits together:
+- The extension (`extension/`) redirects `file://*.pdf` to `viewer.html`. The viewer is built on PDF.js.
+- The viewer talks to `reader_rs` over native messaging: length-prefixed JSON on stdin/stdout.
+  Replies larger than the browser's 1 MB limit are sent in chunks.
+- The helper only touches `.pdf` files you open and the notes files next to them.
+- Google AI: google.com refuses to be shown inside other pages. For the viewer's own tab only, a session
+  rule (declarativeNetRequest) drops that refusal header from google.com frames the viewer opens. This is
+  why the extension asks for access to google.com. Inside the panel you see Google signed out if Brave
+  blocks its cookies there; the ↗ button opens the same question in a normal tab.

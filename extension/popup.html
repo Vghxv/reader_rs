@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <label class="switch">
+    <input id="takeover" type="checkbox" role="switch">
+    <span class="track" aria-hidden="true"></span>
+    <span><b>Open local PDFs with notes</b><small id="takeoverHint"></small></span>
+  </label>
+  <form id="openForm">
+    <label for="path">Open a PDF</label>
+    <div class="row">
+      <input id="path" placeholder="/home/you/papers/paper.pdf" autocomplete="off" spellcheck="false">
+      <button>Open</button>
+    </div>
+  </form>
+  <h2>Recent</h2>
+  <ul id="recent"></ul>
+  <h2>Setup</h2>
+  <ul id="checks">
+    <li id="chkFiles">Checking file access…</li>
+    <li id="chkHost">Checking the notes helper…</li>
+  </ul>
+</body>
+</html>
