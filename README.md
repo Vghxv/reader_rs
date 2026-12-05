@@ -71,8 +71,10 @@ Also in the viewer:
 | `Ctrl` `+` `−` `0` | Zoom in, out, fit width (`Ctrl` + scroll wheel also zooms) |
 | `?` | All shortcuts |
 
-Document view adds: `↑`/`↓` move between notes; `Enter` on an empty last line starts a free-standing
-thought; `Backspace` in an empty thought removes it; `Ctrl+Home`/`End` go to the first or last note.
+Document view adds: `↑`/`↓` move between notes; `Shift+Enter` starts a free-standing thought after the
+note you're in (`Enter` alone is a new line; not available when arranged By colour, since thoughts have
+no colour); `Backspace` in an empty thought removes it; `Ctrl+Home`/`End` put the cursor in the first or
+last note, whether or not you're typing.
 
 Notes support Markdown and math: `**bold**`, lists, `` `code` ``, `$e^{i\pi}$`, `$$\int x\,dx$$`.
 

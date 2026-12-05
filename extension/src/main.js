@@ -399,6 +399,9 @@ function onKey(e) {
   if (ctrl && e.key === '0') return stop(e, pdfView.fit());
   if (ctrl && e.key.toLowerCase() === 'z') return stop(e, history(e.shiftKey ? 1 : -1));
   if (ctrl && e.key.toLowerCase() === 'y') return stop(e, history(1));
+  if (ctrl && !e.shiftKey && (e.key === 'Home' || e.key === 'End') && view === views.document) {
+    return stop(e, views.document.editEdge(e.key === 'Home' ? 'first' : 'last'));
+  }
   if (ctrl || e.altKey) return;
 
   const k = e.key;

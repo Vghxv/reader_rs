@@ -10,7 +10,8 @@ export class NoteEditor {
   /**
    * @param {object} note
    * @param {{store, placeholder?: string, onKey?: (e: KeyboardEvent, ed: NoteEditor) => void,
-   *          onFocus?: (ed: NoteEditor) => void, onBlur?: (ed: NoteEditor) => void}} opts
+   *          onFocus?: (ed: NoteEditor) => void, onBlur?: (ed: NoteEditor) => void,
+   *          onCaret?: (ed: NoteEditor) => void}} opts  onCaret: the text or caret may have moved
    */
   constructor(note, opts) {
     this.id = note.id;
@@ -72,10 +73,15 @@ export class NoteEditor {
         this.#autosize();
         this.opts.store.update(this.id, { body: ta.value });
         suggest();
+        this.opts.onCaret?.(this);
       });
-      ta.addEventListener('click', suggest);
+      ta.addEventListener('click', () => {
+        suggest();
+        this.opts.onCaret?.(this);
+      });
       ta.addEventListener('keyup', (e) => {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') suggest();
+        this.opts.onCaret?.(this);
       });
       ta.addEventListener('keydown', (e) => {
         if (tagSuggest.handleKey(e)) return;
@@ -98,6 +104,7 @@ export class NoteEditor {
     }
     this.ta.focus({ preventScroll: true });
     this.setCaret(caret);
+    this.opts.onCaret?.(this);
   }
 
   stop() {
@@ -107,6 +114,7 @@ export class NoteEditor {
     this.opts.store.endTyping?.();
     ta.replaceWith(this.view);
     this.render();
+    this.opts.onCaret?.(this);
     this.opts.onBlur?.(this);
   }
 

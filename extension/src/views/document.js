@@ -4,7 +4,7 @@
 import { linking } from '../linking.js';
 import { NoteEditor } from '../note_editor.js';
 import { firstAtOrAfter, isLoose, loosePosAfter, sortKey } from '../order.js';
-import { EdgeMarker } from '../ui.js';
+import { EdgeMarker, toast } from '../ui.js';
 import { reducedMotion } from '../pdf_view.js';
 import { filter } from '../filter.js';
 import { groupNotes, groupLabel, groupId, noteColor } from '../tags.js';
@@ -262,8 +262,14 @@ export class DocumentView {
         if (this.#pendingArrange) queueMicrotask(() => this.#pendingArrange && this.#arrange());
       },
       onKey: (e, ed) => this.#onKey(e, ed, key),
+      onCaret: (ed) => this.#paintHint(ed, hint),
     });
-    el.append(editor.el);
+    // Shown while the caret sits on an empty last line: the moment you'd want to start something new.
+    const hint = document.createElement('div');
+    hint.className = 'block-hint';
+    hint.hidden = true;
+    hint.innerHTML = '<kbd>Shift</kbd> <kbd>Enter</kbd> new thought after this note';
+    el.append(editor.el, hint);
     el.addEventListener('mouseenter', () => linking.setHovered(note.id, 'doc'));
     el.addEventListener('mouseleave', () => {
       if (linking.hovered === note.id) linking.setHovered(null, 'doc');
@@ -312,6 +318,23 @@ export class DocumentView {
     return true;
   }
 
+  /** Puts the caret in the first or last note ('first' | 'last'). False if there are none. */
+  editEdge(which) {
+    const seq = this.#seq;
+    if (!seq.length) return false;
+    return which === 'first' ? this.#editKey(seq[0], 'start') : this.#editKey(seq.at(-1), 'end');
+  }
+
+  #paintHint(ed, hint) {
+    let show = false;
+    if (ed.editing && this.mode !== 'color') {
+      const c = ed.caretInfo();
+      const v = ed.ta.value;
+      show = c.collapsed && c.pos === c.len && v.endsWith('\n');
+    }
+    hint.hidden = !show;
+  }
+
   #mark(cls, { id, prev, source }) {
     if (prev) for (const b of this.#blocksOf(prev)) b.el.classList.remove(cls);
     if (id) for (const b of this.#blocksOf(id)) b.el.classList.add(cls);
@@ -344,19 +367,21 @@ export class DocumentView {
       go(e.key === 'Home' ? 0 : seq.length - 1, e.key === 'Home' ? 'start' : 'end');
       return;
     }
-    if (plain && e.key === 'Enter' && this.mode !== 'color') {
-      const c = ed.caretInfo();
-      const v = ed.ta.value;
-      if (c.collapsed && c.pos === c.len && (v === '' || v.endsWith('\n'))) {
-        // Enter on an empty last line: start a loose block right after this one
-        // (in a tag group, it starts with that tag so it stays in the group).
-        e.preventDefault();
-        if (v.endsWith('\n')) this.store.update(ed.id, { body: v.slice(0, -1) });
-        const group = this.#blocks.get(key)?.group;
-        const body = group?.kind === 'tag' ? `#${group.label ?? group.key} ` : '';
-        const pos = loosePosAfter(this.store.notes, this.store.indexOf(ed.id));
-        this.store.add({ anchors: [], pos, body }, { edit: true });
+    if (e.key === 'Enter' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      // Shift+Enter: start a loose block right after this one (in a tag group, it starts with
+      // that tag so it stays in the group). Plain Enter is an ordinary new line.
+      e.preventDefault();
+      if (this.mode === 'color') {
+        toast('Thoughts have no colour: switch to Reading order or By tag to add one');
+        return;
       }
+      const v = ed.ta.value;
+      const trimmed = v.replace(/\n+$/, '');
+      if (trimmed !== v) this.store.update(ed.id, { body: trimmed });
+      const group = this.#blocks.get(key)?.group;
+      const body = group?.kind === 'tag' ? `#${group.label ?? group.key} ` : '';
+      const pos = loosePosAfter(this.store.notes, this.store.indexOf(ed.id));
+      this.store.add({ anchors: [], pos, body }, { edit: true });
       return;
     }
     if (plain && e.key === 'Backspace') {

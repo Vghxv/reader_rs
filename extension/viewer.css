@@ -291,6 +291,11 @@ body.resizing { cursor: col-resize; user-select: none; }
   cursor: pointer;
 }
 .block.hover .quote, .block.active .quote, .block.editing .quote { white-space: normal; }
+.block-hint {
+  margin-top: 4px;
+  color: var(--pencil);
+  font-size: 11px;
+}
 .block-pg {
   display: none;
   position: absolute;
