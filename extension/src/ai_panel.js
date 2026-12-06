@@ -4,6 +4,7 @@
 // rule drops that header from google.com frames this viewer opens (and from pages Google itself
 // navigates to inside that frame). Nothing changes for any other tab or site.
 // This is the only part of the app that goes online.
+import { collapseWs } from './util.js';
 
 const MODES = {
   ai: (q) => `https://www.google.com/search?udm=50&q=${encodeURIComponent(q)}`,
@@ -90,7 +91,7 @@ export class AiPanel {
   }
 
   async ask(text) {
-    const q = (text ?? '').replace(/\s+/g, ' ').trim();
+    const q = collapseWs(text ?? '');
     this.onShow?.();
     this.input.value = q;
     if (!q) return this.focus();

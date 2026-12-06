@@ -4,6 +4,8 @@ import { extractMath } from './math.js';
 import { isLoose } from './order.js';
 
 export const COLORS = ['yellow', 'green', 'blue', 'pink'];
+/** Colour of a highlight that doesn't name one. Must match `DEFAULT_COLOR` in src/notes.rs. */
+export const DEFAULT_COLOR = 'yellow';
 export const COLOR_LABELS = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink' };
 
 // A tag starts with a letter, so "#1" (an issue number) and "# Heading" are not tags.
@@ -58,9 +60,14 @@ export function allTags(notes) {
   return [...by.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
 }
 
+/** The colour a note's highlight is drawn in. */
+export function colorOf(note) {
+  return note.color || DEFAULT_COLOR;
+}
+
 /** The colour a note counts as for grouping (free-standing thoughts have none). */
 export function noteColor(note) {
-  return isLoose(note) ? null : note.color || 'yellow';
+  return isLoose(note) ? null : colorOf(note);
 }
 
 /**

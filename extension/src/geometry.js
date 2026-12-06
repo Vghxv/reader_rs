@@ -1,4 +1,5 @@
 // Turning the browser's selection rectangles into clean highlight bars.
+import { clamp } from './util.js';
 
 /**
  * Merges rectangles that sit on the same text line and touch (or nearly touch) into one
@@ -49,9 +50,8 @@ export function mergeLineRects(rects, { gapFactor = 0.8 } = {}) {
 
 /** Pixel rect inside a page box → [x0, y0, x1, y1] as fractions of the page, clamped. */
 export function toFractions(r, width, height) {
-  const c = (v) => Math.min(1, Math.max(0, v));
   const round = (v) => Math.round(v * 1e5) / 1e5;
-  return [r.left / width, r.top / height, r.right / width, r.bottom / height].map((v) => round(c(v)));
+  return [r.left / width, r.top / height, r.right / width, r.bottom / height].map((v) => round(clamp(v, 0, 1)));
 }
 
 /** Is the point (fractions) inside rect [x0,y0,x1,y1] grown by `pad` (fractions)? */

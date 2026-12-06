@@ -8,14 +8,16 @@
 //   'reordered'                   – reading order may have changed
 //   'status'   {status}           – 'saved' | 'unsaved' | 'saving' | 'offline' | 'conflict'
 //   'conflict'                    – the file changed elsewhere; autosave paused
+//   'save-error' {error}          – the helper couldn't be reached; retrying
 //   'meta'     {keys}             – file-level settings changed (colour names)
 import { sortNotes } from './order.js';
+import { STORAGE } from './shared.js';
 
 const SAVE_DELAY = 400;
 const RETRY_DELAY = 5000;
 const HISTORY_MAX = 200;
 
-export function newId() {
+function newId() {
   return `n_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -89,14 +91,6 @@ export class Store extends EventTarget {
   /** Ends the current typing session, so the next keystroke starts a new undo step. */
   endTyping() {
     this.#lastTouch = null;
-  }
-
-  get canUndo() {
-    return this.#undo.length > 0;
-  }
-
-  get canRedo() {
-    return this.#redo.length > 0;
   }
 
   undo() {
@@ -197,10 +191,6 @@ export class Store extends EventTarget {
     this.#timer = setTimeout(() => this.flush(), SAVE_DELAY);
   }
 
-  get dirty() {
-    return this.#dirty;
-  }
-
   async flush({ force = false } = {}) {
     clearTimeout(this.#timer);
     if (!this.doc || !this.pdfUrl) return;
@@ -222,7 +212,7 @@ export class Store extends EventTarget {
       });
       this.mtime = r.mtime;
       this.#blocked = false;
-      await chrome.storage.local.remove(bufferKey(this.pdfUrl));
+      await chrome.storage.local.remove(STORAGE.buffer(this.pdfUrl));
       this.#setStatus(this.#dirty ? 'unsaved' : 'saved');
     } catch (e) {
       this.#dirty = true;
@@ -234,7 +224,7 @@ export class Store extends EventTarget {
         this.#setStatus('offline');
         this.#emit('save-error', { error: e });
         await chrome.storage.local.set({
-          [bufferKey(this.pdfUrl)]: { doc: snapshot, base_mtime: this.mtime, at: Date.now() },
+          [STORAGE.buffer(this.pdfUrl)]: { doc: snapshot, base_mtime: this.mtime, at: Date.now() },
         });
         this.#timer = setTimeout(() => this.flush(), RETRY_DELAY);
       }
@@ -256,13 +246,12 @@ export class Store extends EventTarget {
 
   /** Unsaved changes left over from a session that could not reach the helper. */
   async takeBuffer() {
-    const key = bufferKey(this.pdfUrl);
-    const got = (await chrome.storage.local.get(key))[key];
-    return got ?? null;
+    const key = STORAGE.buffer(this.pdfUrl);
+    return (await chrome.storage.local.get(key))[key] ?? null;
   }
 
   async dropBuffer() {
-    await chrome.storage.local.remove(bufferKey(this.pdfUrl));
+    await chrome.storage.local.remove(STORAGE.buffer(this.pdfUrl));
   }
 
   /** Replace the notes with a buffered copy and save it. */
@@ -272,8 +261,4 @@ export class Store extends EventTarget {
     this.#emit('reset');
     this.#scheduleSave();
   }
-}
-
-function bufferKey(url) {
-  return `buffer:${url}`;
 }

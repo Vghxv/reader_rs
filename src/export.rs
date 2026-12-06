@@ -1,7 +1,7 @@
 //! Notes → Markdown, in reading order, grouped by page.
 
 use crate::notes::{self, NotesFile};
-use anyhow::{Result, anyhow};
+use anyhow::Result;
 use std::path::{Path, PathBuf};
 
 pub fn to_markdown(file: &NotesFile) -> String {
@@ -32,7 +32,7 @@ pub fn to_markdown(file: &NotesFile) -> String {
                 .collect::<Vec<_>>()
                 .join(" … ");
             if !quote.is_empty() {
-                let color = note.color.as_deref().unwrap_or("yellow");
+                let color = note.color.as_deref().unwrap_or(notes::DEFAULT_COLOR);
                 match color_names.and_then(|m| m.get(color)).and_then(|v| v.as_str()) {
                     Some(group) if !group.trim().is_empty() => {
                         out.push_str(&format!("> {quote} *({})*\n", group.trim()))
@@ -59,10 +59,7 @@ fn collapse_ws(s: &str) -> String {
 
 /// Writes `book.pdf.notes.md` next to the PDF and returns (path, markdown).
 pub fn export_file(pdf: &Path) -> Result<(PathBuf, String)> {
-    let sidecar = notes::sidecar_path(pdf);
-    let file = notes::load(&sidecar)?
-        .ok_or_else(|| anyhow!("no notes yet for {}", pdf.display()))?;
-    let md = to_markdown(&file);
+    let md = to_markdown(&notes::load_for(pdf)?);
     let out = notes::markdown_path(pdf);
     std::fs::write(&out, &md)?;
     Ok((out, md))

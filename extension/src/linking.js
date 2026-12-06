@@ -37,3 +37,11 @@ class Linking extends EventTarget {
 }
 
 export const linking = new Linking();
+
+/** Pointing at `el` (a note's card or block) hovers note `id`; leaving it lets go again. */
+export function hoverWith(el, id, source) {
+  el.addEventListener('mouseenter', () => linking.setHovered(id, source));
+  el.addEventListener('mouseleave', () => {
+    if (linking.hovered === id) linking.setHovered(null, source);
+  });
+}

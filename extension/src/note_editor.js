@@ -3,19 +3,21 @@
 import { renderMarkdown } from './markdown.js';
 import { tagSuggest } from './tag_suggest.js';
 import { filter } from './filter.js';
+import { isLoose } from './order.js';
 
 export class NoteEditor {
   ta = null;
 
   /**
    * @param {object} note
-   * @param {{store, placeholder?: string, onKey?: (e: KeyboardEvent, ed: NoteEditor) => void,
+   * @param {{store, onKey?: (e: KeyboardEvent, ed: NoteEditor) => void,
    *          onFocus?: (ed: NoteEditor) => void, onBlur?: (ed: NoteEditor) => void,
    *          onCaret?: (ed: NoteEditor) => void}} opts  onCaret: the text or caret may have moved
    */
   constructor(note, opts) {
     this.id = note.id;
     this.opts = opts;
+    this.placeholder = isLoose(note) ? 'Write a thought' : 'Add a note';
     this.el = document.createElement('div');
     this.el.className = 'ne';
     this.view = document.createElement('div');
@@ -54,7 +56,7 @@ export class NoteEditor {
       this.view.innerHTML = renderMarkdown(body);
       this.view.classList.remove('empty');
     } else {
-      this.view.textContent = this.opts.placeholder ?? 'Write a note';
+      this.view.textContent = this.placeholder;
       this.view.classList.add('empty');
     }
   }

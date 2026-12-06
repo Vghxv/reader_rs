@@ -123,6 +123,34 @@ impl Host {
         (id, resp.to_string())
     }
 
+    /// Saves unless the file changed on disk since the client loaded it (`base_mtime`), or `force`.
+    /// The first save to each sidecar in a session backs up what was there.
+    fn save_notes(
+        &mut self,
+        pdf: &Path,
+        value: Value,
+        base_mtime: Option<String>,
+        force: bool,
+    ) -> Result<Value, Failure> {
+        let sidecar = notes::sidecar_path(pdf);
+        let mut file: NotesFile = serde_json::from_value(value)
+            .map_err(|e| Failure::new(code::INTERNAL, format!("invalid notes: {e}")))?;
+        if !force && notes::mtime_of(&sidecar) != base_mtime {
+            return Err(Failure::new(
+                code::CONFLICT,
+                "the notes file was changed elsewhere since it was loaded",
+            ));
+        }
+        if self.backed_up.insert(sidecar.clone()) {
+            notes::backup(&sidecar)?;
+        }
+        file.version = notes::FORMAT_VERSION;
+        file.pdf.file_name = notes::file_name(pdf);
+        file.sort();
+        notes::save_atomic(&sidecar, &file)?;
+        Ok(json!({"mtime": notes::mtime_of(&sidecar)}))
+    }
+
     fn dispatch(&mut self, req: Request) -> Result<Value, Failure> {
         match req {
             Request::Hello => Ok(json!({"version": env!("CARGO_PKG_VERSION")})),
@@ -144,26 +172,8 @@ impl Host {
                 }))
             }
 
-            Request::SaveNotes { pdf, notes: value, base_mtime, force } => {
-                let pdf = pdf_path(&pdf)?;
-                let sidecar = notes::sidecar_path(&pdf);
-                let mut file: NotesFile = serde_json::from_value(value)
-                    .map_err(|e| Failure::new(code::INTERNAL, format!("invalid notes: {e}")))?;
-                let current = notes::mtime_of(&sidecar);
-                if !force && current != base_mtime {
-                    return Err(Failure::new(
-                        code::CONFLICT,
-                        "the notes file was changed elsewhere since it was loaded",
-                    ));
-                }
-                if self.backed_up.insert(sidecar.clone()) {
-                    notes::backup(&sidecar)?;
-                }
-                file.version = notes::FORMAT_VERSION;
-                file.pdf.file_name = file_name(&pdf);
-                file.sort();
-                notes::save_atomic(&sidecar, &file)?;
-                Ok(json!({"mtime": notes::mtime_of(&sidecar)}))
+            Request::SaveNotes { pdf, notes, base_mtime, force } => {
+                self.save_notes(&pdf_path(&pdf)?, notes, base_mtime, force)
             }
 
             Request::AdoptNotes { pdf, from } => {
@@ -188,12 +198,6 @@ impl Host {
             }
         }
     }
-}
-
-fn file_name(p: &Path) -> String {
-    p.file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// Runs until the browser closes stdin (the viewer tab closed).

@@ -1,6 +1,8 @@
 // PDF.js viewer setup plus the geometry helpers the rest of the app needs:
 // where a page (or a point on it) sits in the scroll area, what's visible, zoom/fit.
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
+import { destPage, destPoint, explicitDest } from './pdf_dest.js';
+import { clamp, reducedMotion } from './util.js';
 
 globalThis.pdfjsLib = pdfjsLib; // pdf_viewer.mjs reads the library from here
 const { EventBus, PDFLinkService, PDFViewer } = await import('../vendor/pdfjs/pdf_viewer.mjs');
@@ -164,12 +166,9 @@ export class PdfView extends EventTarget {
     const doc = this.doc;
     if (!doc) return;
     try {
-      const explicit = typeof dest === 'string' ? await doc.getDestination(dest) : await dest;
-      if (!Array.isArray(explicit)) return;
-      const ref = explicit[0];
-      let pageNumber = null;
-      if (ref && typeof ref === 'object') pageNumber = doc.cachedPageNumber(ref) || (await doc.getPageIndex(ref)) + 1;
-      else if (Number.isInteger(ref)) pageNumber = ref + 1;
+      const explicit = await explicitDest(doc, dest);
+      if (!explicit) return;
+      const pageNumber = await destPage(doc, explicit);
       if (!pageNumber || pageNumber < 1 || pageNumber > this.pageCount) return;
       this.scrollToDest({ pageNumber, destArray: explicit });
     } catch (e) {
@@ -186,30 +185,13 @@ export class PdfView extends EventTarget {
     const view = this.viewer.getPageView(pageNumber - 1);
     const box = this.pageBox(pageNumber);
     if (!view || !box) return;
-    let px = null;
-    let py = null;
-    switch (destArray?.[1]?.name) {
-      case 'XYZ':
-        [px, py] = [destArray[2], destArray[3]];
-        break;
-      case 'FitH':
-      case 'FitBH':
-        py = destArray[2];
-        break;
-      case 'FitV':
-      case 'FitBV':
-        px = destArray[2];
-        break;
-      case 'FitR':
-        [px, py] = [destArray[2], destArray[5]];
-        break;
-    }
+    const { x, y } = destPoint(destArray);
     let top = 0;
     let left = null;
-    if (typeof px === 'number' || typeof py === 'number') {
-      const [vx, vy] = view.viewport.convertToViewportPoint(px ?? 0, py ?? 0);
-      if (typeof py === 'number') top = clamp(vy, 0, box.height);
-      if (typeof px === 'number') left = clamp(vx, 0, box.width);
+    if (x !== null || y !== null) {
+      const [vx, vy] = view.viewport.convertToViewportPoint(x ?? 0, y ?? 0);
+      if (y !== null) top = clamp(vy, 0, box.height);
+      if (x !== null) left = clamp(vx, 0, box.width);
     }
     const c = this.container;
     c.scrollTop = Math.max(0, box.top + top - (top > 0 ? 8 : 0));
@@ -263,12 +245,4 @@ export class PdfView extends EventTarget {
   get scale() {
     return this.viewer.currentScale;
   }
-}
-
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v));
-}
-
-export function reducedMotion() {
-  return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

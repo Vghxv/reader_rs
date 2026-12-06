@@ -2,9 +2,12 @@
 // Each tab remembers its own width (Google AI wants more room than a list does).
 //
 // Events: 'change' detail {open, tab}; 'resize' detail {widths}
-export const TABS = ['bookmarks', 'groups', 'ai'];
+import { wireSplitter } from './ui.js';
+import { clamp } from './util.js';
+
+const TABS = ['bookmarks', 'groups', 'ai'];
 const MIN = 200;
-export const DEFAULT_WIDTHS = { bookmarks: 270, groups: 270, ai: 460 };
+const DEFAULT_WIDTHS = { bookmarks: 270, groups: 270, ai: 460 };
 
 export class Sidebar extends EventTarget {
   open = false;
@@ -21,7 +24,11 @@ export class Sidebar extends EventTarget {
     }
     this.el.querySelector('.side-close').addEventListener('click', () => this.hide());
     this.button.addEventListener('click', () => (this.open ? this.hide() : this.show(this.tab)));
-    this.#wireSplitter();
+    wireSplitter(this.splitter, {
+      drag: (x) => this.#setWidth(x - this.el.getBoundingClientRect().left),
+      step: (px) => this.#setWidth(this.widths[this.tab] + px),
+      done: () => this.dispatchEvent(new CustomEvent('resize', { detail: { widths: this.widths } })),
+    });
   }
 
   show(tab = this.tab) {
@@ -65,36 +72,11 @@ export class Sidebar extends EventTarget {
   }
 
   #clamp(w) {
-    const max = Math.max(MIN, innerWidth * 0.6);
-    return Math.round(Math.min(max, Math.max(MIN, w)));
+    return Math.round(clamp(w, MIN, Math.max(MIN, innerWidth * 0.6)));
   }
 
   #setWidth(w) {
     this.widths[this.tab] = this.#clamp(w);
     this.el.style.width = `${this.widths[this.tab]}px`;
-  }
-
-  #wireSplitter() {
-    const sp = this.splitter;
-    let dragging = false;
-    const done = () => this.dispatchEvent(new CustomEvent('resize', { detail: { widths: this.widths } }));
-    sp.addEventListener('pointerdown', (e) => {
-      dragging = true;
-      sp.setPointerCapture(e.pointerId);
-      document.body.classList.add('resizing');
-    });
-    sp.addEventListener('pointermove', (e) => {
-      if (dragging) this.#setWidth(e.clientX - this.el.getBoundingClientRect().left);
-    });
-    sp.addEventListener('pointerup', () => {
-      dragging = false;
-      document.body.classList.remove('resizing');
-      done();
-    });
-    sp.addEventListener('keydown', (e) => {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      this.#setWidth(this.widths[this.tab] + (e.key === 'ArrowRight' ? 24 : -24));
-      done();
-    });
   }
 }

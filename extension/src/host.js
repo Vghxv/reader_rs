@@ -10,7 +10,7 @@ export class HostError extends Error {
   }
 }
 
-export class Host extends EventTarget {
+export class Host {
   #port = null;
   #nextId = 1;
   #pending = new Map(); // id → {resolve, reject}
@@ -29,7 +29,6 @@ export class Host extends EventTarget {
       this.#chunks.clear();
       for (const { reject } of this.#pending.values()) reject(new HostError(why, 'disconnected'));
       this.#pending.clear();
-      this.dispatchEvent(new CustomEvent('disconnect', { detail: why }));
     });
     this.#port = port;
   }
