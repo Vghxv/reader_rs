@@ -26,7 +26,6 @@ const STATUS_TEXT = {
 const DEFAULT_PREFS = {
   view: 'margin',
   docWidth: 520,
-  docMode: 'reading',
   notesHidden: false,
   color: 'yellow',
   side: { open: false, tab: 'bookmarks' },
@@ -38,6 +37,7 @@ const fileUrl = params.get('file');
 
 const host = new Host();
 const store = new Store(host);
+filter.useStore(store);
 const pdfView = new PdfView($('viewerContainer'), $('viewer'));
 const highlights = new Highlights(pdfView, store);
 let prefs = { ...DEFAULT_PREFS };
@@ -49,15 +49,7 @@ let ai = null;
 
 const views = {
   margin: new MarginView({ pdfView, store, onKey: editorKeys }),
-  document: new DocumentView({
-    pdfView,
-    store,
-    onKey: editorKeys,
-    onModeChange: (mode) => {
-      prefs.docMode = mode;
-      savePrefs();
-    },
-  }),
+  document: new DocumentView({ pdfView, store, onKey: editorKeys }),
 };
 let view = null;
 
@@ -113,7 +105,6 @@ async function main() {
   });
   await checkLoaded(loaded);
   await restorePosition();
-  views.document.setMode(prefs.docMode);
   applyView();
   wireUi();
   wireSidebar();
@@ -288,7 +279,7 @@ function setColor(color) {
 
 /** Notes J/K move through: all of them, or only the picked group's. */
 function navigableNotes() {
-  return filter.group ? store.notes.filter((n) => filter.matches(n)) : store.notes;
+  return store.notes.filter((n) => filter.matches(n) && !filter.hides(n));
 }
 
 function jump(dir) {
@@ -399,6 +390,9 @@ function onKey(e) {
   if (ctrl && e.key === '0') return stop(e, pdfView.fit());
   if (ctrl && e.key.toLowerCase() === 'z') return stop(e, history(e.shiftKey ? 1 : -1));
   if (ctrl && e.key.toLowerCase() === 'y') return stop(e, history(1));
+  if (ctrl && !e.shiftKey && (e.key === 'Home' || e.key === 'End') && view === views.document) {
+    return stop(e, views.document.editEdge(e.key === 'Home' ? 'first' : 'last'));
+  }
   if (ctrl || e.altKey) return;
 
   const k = e.key;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractTags, allTags, inGroup, groupNotes, TAG_PREFIX_RE, groupLabel } from '../src/tags.js';
+import { extractTags, allTags, inGroup, TAG_PREFIX_RE, groupLabel } from '../src/tags.js';
 
 const hl = (id, page, top, color, body = '') => ({
   id, body, color, created: '2026-01-01', anchors: [{ page, rects: [[0.1, top, 0.5, top + 0.02]] }],
@@ -36,18 +36,6 @@ test('group membership', () => {
   assert.ok(!inGroup(l, { kind: 'color', key: 'yellow' }), 'free-standing thoughts have no colour');
   assert.ok(inGroup(l, { kind: 'loose' }));
   assert.ok(inGroup(a, null));
-});
-
-test('grouping for Document view keeps reading order and repeats multi-tag notes', () => {
-  const notes = [hl('b', 2, 0.1, 'yellow', '#x #y'), hl('a', 1, 0.1, 'pink', '#y'), loose('l', 1, 0.5, 'plain')];
-  const byTag = groupNotes(notes, 'tag').map((g) => [g.group.kind, g.group.key, g.notes.map((n) => n.id)]);
-  assert.deepEqual(byTag, [
-    ['tag', 'x', ['b']],
-    ['tag', 'y', ['a', 'b']],
-    ['untagged', undefined, ['l']],
-  ]);
-  const byColor = groupNotes(notes, 'color').map((g) => [g.group.key ?? g.group.kind, g.notes.map((n) => n.id)]);
-  assert.deepEqual(byColor, [['yellow', ['b']], ['pink', ['a']], ['loose', ['l']]]);
 });
 
 test('colour groups use their given names', () => {

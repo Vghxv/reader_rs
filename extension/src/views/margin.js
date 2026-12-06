@@ -47,6 +47,7 @@ export class MarginView {
     on(this.pdf, 'zoom', () => this.layout());
     on(filter, 'change', () => {
       for (const [id, c] of this.#cards) this.#paint(c.el, this.store.get(id));
+      this.layout();
     });
     this.pdf.eventBus.on('pagesloaded', this.#layoutCb);
     this.resize.observe(this.pdf.viewerEl);
@@ -112,6 +113,7 @@ export class MarginView {
     el.classList.toggle('loose', isLoose(note));
     el.dataset.color = isLoose(note) ? '' : note.color || 'yellow';
     el.classList.toggle('dim', !filter.matches(note));
+    el.hidden = filter.hides(note);
   }
 
   #added({ id, edit }) {
@@ -135,7 +137,11 @@ export class MarginView {
     const c = this.#cards.get(id);
     if (!c) return;
     if (keys.includes('body')) c.editor.render();
-    if (filter.dependsOn(keys)) this.#paint(c.el, this.store.get(id));
+    if (filter.dependsOn(keys) || keys.includes('body')) {
+      const was = c.el.hidden;
+      this.#paint(c.el, this.store.get(id));
+      if (c.el.hidden !== was) this.layout();
+    }
     if (keys.includes('color') || keys.includes('anchors')) {
       this.#paint(c.el, this.store.get(id));
       this.layout();
@@ -168,7 +174,7 @@ export class MarginView {
     const items = [];
     for (const n of this.store.notes) {
       const c = this.#cards.get(n.id);
-      if (!c) continue;
+      if (!c || c.el.hidden) continue;
       const [page, y] = sortKey(n);
       items.push({ id: n.id, target: this.pdf.contentY(page, y) - 6, height: c.el.offsetHeight });
     }
@@ -196,7 +202,7 @@ export class MarginView {
     const id = linking.focus;
     const note = id && this.store.get(id);
     const card = id && this.#cards.get(id)?.el;
-    if (!note || !card || isLoose(note)) return this.svg.replaceChildren();
+    if (!note || !card || card.hidden || isLoose(note)) return this.svg.replaceChildren();
     const a = note.anchors[0];
     const box = this.pdf.pageBox(a.page);
     if (!box) return this.svg.replaceChildren();

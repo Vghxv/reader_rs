@@ -1,7 +1,8 @@
 // Groups panel: the four highlight colours (which you can name) and every #tag in use, each with
 // a count. Clicking one dims everything else; clicking it again (or Esc) shows everything.
-// Above them, a slider for how strongly all highlights are drawn.
-import { filter } from './filter.js';
+// Above them, a slider for how strongly all highlights are drawn, and a switch that hides the
+// empty note boxes of highlights with no note text (the highlights stay).
+import { filter, isBare } from './filter.js';
 import { opacityControl } from './hl_opacity.js';
 import { COLORS, COLOR_LABELS, allTags, groupLabel, noteColor, sameGroup, extractTags } from './tags.js';
 import { isLoose } from './order.js';
@@ -13,7 +14,8 @@ export class GroupsPanel {
   constructor(panel, store) {
     // the slider lives outside the part that's rebuilt on every change, so it keeps focus
     this.body = document.createElement('div');
-    panel.replaceChildren(opacityControl(), this.body);
+    this.bare = bareControl();
+    panel.replaceChildren(opacityControl(), this.bare.el, this.body);
     this.panel = this.body;
     this.store = store;
     for (const ev of ['reset', 'added', 'removed', 'meta']) store.addEventListener(ev, () => this.refresh());
@@ -33,6 +35,7 @@ export class GroupsPanel {
   render() {
     const notes = this.store.notes;
     const names = this.store.colorNames;
+    this.bare.paint(notes.filter(isBare).length);
 
     const colors = section('Colours');
     for (const c of COLORS) {
@@ -134,4 +137,23 @@ function section(title) {
   list.className = 'grp-list';
   el.append(h, list);
   return { el, list };
+}
+
+/** "Hide empty note boxes" switch, with how many highlights have no note. */
+function bareControl() {
+  const el = document.createElement('label');
+  el.className = 'hide-bare';
+  el.innerHTML = '<input type="checkbox"> <span>Hide empty note boxes</span> <span class="count"></span>';
+  el.title = 'Highlights with no note keep their colour in the PDF but get no note box. Click one to add a note.';
+  const box = el.querySelector('input');
+  const count = el.querySelector('.count');
+  box.checked = filter.hideBare;
+  box.addEventListener('change', () => filter.setHideBare(box.checked));
+  return {
+    el,
+    paint(n) {
+      box.checked = filter.hideBare;
+      count.textContent = String(n);
+    },
+  };
 }

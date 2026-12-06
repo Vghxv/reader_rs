@@ -1,7 +1,7 @@
 // Groups: #tags typed in a note body, and the highlight colours (which can be given names).
 // Pure functions, shared by the renderer, the Groups panel, the filter and Document view.
 import { extractMath } from './math.js';
-import { compareNotes, isLoose } from './order.js';
+import { isLoose } from './order.js';
 
 export const COLORS = ['yellow', 'green', 'blue', 'pink'];
 export const COLOR_LABELS = { yellow: 'Yellow', green: 'Green', blue: 'Blue', pink: 'Pink' };
@@ -100,34 +100,6 @@ export function groupLabel(group, colorNames = {}) {
   }
 }
 
-/**
- * Splits notes into groups for Document view. Within a group notes stay in reading order.
- * A note with several tags appears under each of them.
- * @param {'tag'|'color'} by
- * @returns {{group: object, notes: object[]}[]} empty groups left out
- */
-export function groupNotes(notes, by) {
-  const sorted = [...notes].sort(compareNotes);
-  const out = [];
-  const push = (group) => {
-    const members = sorted.filter((n) => inGroup(n, group));
-    if (members.length) out.push({ group, notes: members });
-  };
-  if (by === 'tag') {
-    for (const t of allTags(sorted)) push({ kind: 'tag', key: t.key, label: t.label });
-    push({ kind: 'untagged' });
-  } else {
-    for (const c of COLORS) push({ kind: 'color', key: c });
-    push({ kind: 'loose' });
-  }
-  return out;
-}
-
 export function sameGroup(a, b) {
   return !!a && !!b && a.kind === b.kind && (a.key ?? null) === (b.key ?? null);
-}
-
-/** Stable string id for a group (used as a DOM key). */
-export function groupId(g) {
-  return g.key ? `${g.kind}:${g.key}` : g.kind;
 }
