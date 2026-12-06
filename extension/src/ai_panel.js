@@ -56,6 +56,14 @@ export class AiPanel {
       e.preventDefault();
       this.ask(this.input.value);
     });
+    // Esc in an empty box gives the keyboard back to the viewer's shortcuts. (In a box with
+    // text, the search field's own Esc clears it first.)
+    this.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.input.value === '') {
+        e.preventDefault();
+        this.input.blur();
+      }
+    });
     for (const b of panel.querySelectorAll('#aiMode button')) {
       b.addEventListener('click', () => {
         this.mode = b.dataset.mode;

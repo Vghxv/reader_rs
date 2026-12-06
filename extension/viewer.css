@@ -249,10 +249,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 #splitter:hover, #splitter:focus-visible { background-size: 3px 100%; }
 #docWrap { position: relative; flex: none; display: flex; flex-direction: column; background: var(--paper); }
-#docBar { flex: none; display: flex; justify-content: flex-end; padding: 6px 10px; border-bottom: 1px solid var(--rule); }
-#docBar .seg { font-size: 12px; }
 #docPane { position: relative; flex: 1; min-height: 0; overflow: auto; }
-#docWrap .edge-marker[data-dir='up'] { top: 48px; }
 .doc { max-width: 66ch; margin: 0 auto; padding: 28px 32px 50vh; }
 .divider {
   display: flex;
@@ -296,31 +293,6 @@ body.resizing { cursor: col-resize; user-select: none; }
   color: var(--pencil);
   font-size: 11px;
 }
-.block-pg {
-  display: none;
-  position: absolute;
-  right: 6px;
-  top: 4px;
-  padding: 0 4px;
-  color: var(--pencil);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.doc.grouped .block-pg { display: block; }
-.doc.grouped .block:not(.loose) .quote { margin-right: 36px; }
-.group-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 30px 0 8px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--rule);
-  font: 600 15px/1.3 var(--serif);
-  cursor: pointer;
-}
-.group-head:first-child { margin-top: 0; }
-.group-head .count { margin-left: auto; color: var(--pencil); font: 12px var(--sans); }
-.group-head .dot { align-self: center; }
 .empty-doc { color: var(--pencil); font: 15px/1.55 var(--serif); }
 .empty-doc button { border-color: var(--rule); font-family: var(--sans); }
 
@@ -538,6 +510,10 @@ li[aria-expanded='true'] > .ol-row .ol-twisty::before { rotate: 90deg; }
 .hl-opacity output { flex: none; width: 3.2em; text-align: right; font-size: 12px; color: var(--pencil); font-variant-numeric: tabular-nums; }
 .hl-opacity button { flex: none; padding: 2px 6px; font-size: 12px; color: var(--pencil); }
 .hl-opacity button[hidden] { display: none; }
+.hide-bare { display: flex; align-items: center; gap: 8px; padding: 4px 16px 6px; font-size: 12px; color: var(--pencil); cursor: pointer; }
+.hide-bare input { margin: 0; accent-color: var(--graphite); }
+.hide-bare .count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.card[hidden], .block[hidden], .divider[hidden] { display: none; }
 .grp-input { flex: 1; margin: 2px 0; padding: 4px 7px; font: inherit; color: inherit; background: var(--paper); border: 1px solid var(--graphite); border-radius: 4px; outline: none; }
 
 /* Google AI */

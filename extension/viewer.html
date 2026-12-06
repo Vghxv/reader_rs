@@ -78,13 +78,6 @@
     </div>
     <div id="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize notes" tabindex="0"></div>
     <div id="docWrap" hidden>
-      <div id="docBar">
-        <div id="docMode" class="seg" aria-label="Arrange notes">
-          <button data-mode="reading" title="In the order they appear in the PDF">Reading order</button>
-          <button data-mode="tag" title="Under each #tag">By tag</button>
-          <button data-mode="color" title="Under each highlight colour">By colour</button>
-        </div>
-      </div>
       <div id="docPane"></div>
     </div>
   </main>
@@ -122,7 +115,7 @@
         <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>⌫</kbd></dt><dd>Delete the note you're typing in</dd>
         <dt><kbd>V</kbd></dt><dd>Switch between Margin and Document view</dd>
         <dt><kbd>\</kbd></dt><dd>Hide or show notes</dd>
-        <dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Bookmarks, Groups (also highlight opacity)</dd>
+        <dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Bookmarks, Groups (also highlight opacity, and hiding empty note boxes)</dd>
         <dt><kbd>P</kbd></dt><dd>Go to page</dd>
         <dt><kbd>T</kbd></dt><dd>Dark or light pages</dd>
         <dt><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom in, out, fit width</dd>
@@ -131,7 +124,7 @@
       <dl>
         <dt><kbd>#</kbd>word</dt><dd>Tag the note; it joins that group. Existing tags are suggested as you type</dd>
         <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Document view: move between notes as if they were one text</dd>
-        <dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Document view: start a free-standing thought after this note (not when arranged By colour). <kbd>Enter</kbd> alone is a new line</dd>
+        <dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Document view: start a free-standing thought after this note. <kbd>Enter</kbd> alone is a new line</dd>
         <dt><kbd>⌫</kbd> in an empty thought</dt><dd>Remove it</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Document view: jump into the first / last note (works when you're not typing too)</dd>
       </dl>

@@ -18,12 +18,17 @@ Also in the viewer:
 - **Groups**: type `#tag` anywhere in a note to put it in a group (a note can have several; existing tags
   are suggested as you type). The four highlight colours are groups too, and you can name them
   (yellow = "Claims"). The **Groups** panel (`G`) lists them with counts; pick one to dim everything else,
-  then `J`/`K` step through just that group. Document view can arrange notes **By tag** or **By colour**.
+  then `J`/`K` step through just that group. This works the same in both views. Clicking a `#tag` in
+  a note picks its group too.
 - **Bookmarks** (`B`): the PDF's own outline. The section you're reading is marked as you scroll.
 - **Page box**: click the page number (or press `P`), type a page, press Enter. Page labels like `iv` work.
 - **Dark pages** (`T`): the pages are inverted to dark grey; highlight colours are not.
 - **Highlight opacity**: a slider at the top of the Groups panel (`G`) makes every highlight lighter
   or stronger. It applies to all PDFs and to both light and dark pages.
+- **Hide empty note boxes**: a switch under that slider. Highlights with no note stay in the PDF, but
+  get no note box in either view, and `J`/`K` skip them. Click such a highlight (or make a new one)
+  and its box appears so you can write; it goes away again when you move on and it's still empty.
+  The switch applies to all PDFs.
 - **Ask Google AI**: select text, right-click → *Ask Google AI*, or press `A`. Google's AI Mode answer
   opens in the sidebar. This is the only feature that goes online.
 - **On/off**: the switch in the extension's toolbar popup turns the takeover off, so PDFs open in
@@ -72,8 +77,8 @@ Also in the viewer:
 | `?` | All shortcuts |
 
 Document view adds: `↑`/`↓` move between notes; `Shift+Enter` starts a free-standing thought after the
-note you're in (`Enter` alone is a new line; not available when arranged By colour, since thoughts have
-no colour); `Backspace` in an empty thought removes it; `Ctrl+Home`/`End` put the cursor in the first or
+note you're in (`Enter` alone is a new line; while a `#tag` group is picked, the thought starts with
+that tag); `Backspace` in an empty thought removes it; `Ctrl+Home`/`End` put the cursor in the first or
 last note, whether or not you're typing.
 
 Notes support Markdown and math: `**bold**`, lists, `` `code` ``, `$e^{i\pi}$`, `$$\int x\,dx$$`.
