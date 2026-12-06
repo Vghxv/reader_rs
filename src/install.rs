@@ -110,7 +110,11 @@ pub fn uninstall(browsers: &[Browser], config_dir: Option<&Path>) -> Result<Vec<
 }
 
 fn desktop_file_path() -> Option<PathBuf> {
-    Some(dirs::data_dir()?.join("applications").join("reader_rs.desktop"))
+    Some(
+        dirs::data_dir()?
+            .join("applications")
+            .join("reader_rs.desktop"),
+    )
 }
 
 fn install_desktop_file(exe: &Path) -> Result<PathBuf> {
@@ -153,14 +157,25 @@ mod tests {
         assert_eq!(files.len(), 2);
         let brave = &files[0];
         assert!(brave.ends_with("NativeMessagingHosts/com.reader_rs.host.json"));
-        assert!(brave.to_string_lossy().contains("BraveSoftware/Brave-Browser"));
+        assert!(
+            brave
+                .to_string_lossy()
+                .contains("BraveSoftware/Brave-Browser")
+        );
         let v: Value = serde_json::from_str(&fs::read_to_string(brave).unwrap()).unwrap();
         assert_eq!(v["name"], HOST_NAME);
         assert_eq!(v["type"], "stdio");
-        assert_eq!(v["allowed_origins"][0], "chrome-extension://abcdefghijklmnopabcdefghijklmnop/");
+        assert_eq!(
+            v["allowed_origins"][0],
+            "chrome-extension://abcdefghijklmnopabcdefghijklmnop/"
+        );
         assert!(Path::new(v["path"].as_str().unwrap()).is_absolute());
 
-        let removed = uninstall(&[Browser::Brave, Browser::Chromium], opts.config_dir.as_deref()).unwrap();
+        let removed = uninstall(
+            &[Browser::Brave, Browser::Chromium],
+            opts.config_dir.as_deref(),
+        )
+        .unwrap();
         assert!(removed.len() >= 2);
         assert!(!brave.exists());
     }

@@ -7,7 +7,11 @@ use std::path::{Path, PathBuf};
 pub fn to_markdown(file: &NotesFile) -> String {
     let mut f = file.clone();
     f.sort();
-    let title = if f.pdf.file_name.is_empty() { "PDF" } else { &f.pdf.file_name };
+    let title = if f.pdf.file_name.is_empty() {
+        "PDF"
+    } else {
+        &f.pdf.file_name
+    };
     // Colour groups the reader named in the Groups panel ({"yellow": "Claims", …}).
     let color_names = f.extra.get("color_names").and_then(|v| v.as_object());
     let mut out = format!("# Notes: {title}\n");
@@ -33,7 +37,10 @@ pub fn to_markdown(file: &NotesFile) -> String {
                 .join(" … ");
             if !quote.is_empty() {
                 let color = note.color.as_deref().unwrap_or(notes::DEFAULT_COLOR);
-                match color_names.and_then(|m| m.get(color)).and_then(|v| v.as_str()) {
+                match color_names
+                    .and_then(|m| m.get(color))
+                    .and_then(|v| v.as_str())
+                {
                     Some(group) if !group.trim().is_empty() => {
                         out.push_str(&format!("> {quote} *({})*\n", group.trim()))
                     }
@@ -85,7 +92,10 @@ mod tests {
     #[test]
     fn named_colours_label_their_quotes() {
         let mut f = crate::notes::tests::sample();
-        f.extra.insert("color_names".into(), serde_json::json!({ "yellow": "Claims" }));
+        f.extra.insert(
+            "color_names".into(),
+            serde_json::json!({ "yellow": "Claims" }),
+        );
         for n in &mut f.notes {
             n.color = Some("yellow".into());
         }

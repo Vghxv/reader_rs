@@ -371,7 +371,10 @@ pub(crate) mod tests {
         fs::write(&pdf, "%PDF").unwrap();
         let url = url::Url::from_file_path(&pdf).unwrap();
         assert!(url.as_str().contains("My%20Book"));
-        assert_eq!(resolve_pdf(url.as_str()).unwrap(), pdf.canonicalize().unwrap());
+        assert_eq!(
+            resolve_pdf(url.as_str()).unwrap(),
+            pdf.canonicalize().unwrap()
+        );
     }
 
     #[test]

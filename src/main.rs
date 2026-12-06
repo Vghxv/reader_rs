@@ -74,8 +74,18 @@ fn main() -> ExitCode {
 
 fn run_cli(cli: Cli) -> Result<()> {
     match cli.command {
-        Cmd::Install { browsers, extension_id, desktop, config_dir } => {
-            let files = install::install(&install::Options { browsers, extension_id, desktop, config_dir })?;
+        Cmd::Install {
+            browsers,
+            extension_id,
+            desktop,
+            config_dir,
+        } => {
+            let files = install::install(&install::Options {
+                browsers,
+                extension_id,
+                desktop,
+                config_dir,
+            })?;
             for f in files {
                 println!("wrote {}", f.display());
             }
@@ -84,7 +94,10 @@ fn run_cli(cli: Cli) -> Result<()> {
                  open its Details and turn on \"Allow access to file URLs\", then open any local PDF."
             );
         }
-        Cmd::Uninstall { browsers, config_dir } => {
+        Cmd::Uninstall {
+            browsers,
+            config_dir,
+        } => {
             for f in install::uninstall(&browsers, config_dir.as_deref())? {
                 println!("removed {}", f.display());
             }
@@ -112,7 +125,8 @@ fn resolve_arg(p: &Path) -> Result<PathBuf> {
 
 fn open_in_browser(pdf: &Path) -> Result<()> {
     let pdf = resolve_arg(pdf)?;
-    let url = url::Url::from_file_path(&pdf).map_err(|_| anyhow!("cannot make a URL for {}", pdf.display()))?;
+    let url = url::Url::from_file_path(&pdf)
+        .map_err(|_| anyhow!("cannot make a URL for {}", pdf.display()))?;
     let browser = find_browser().ok_or_else(|| {
         anyhow!("no browser found; set READER_BROWSER to your browser's command (e.g. brave)")
     })?;
@@ -133,8 +147,14 @@ fn find_browser() -> Option<String> {
         return Some(b);
     }
     let path = std::env::var_os("PATH")?;
-    ["brave", "brave-browser", "chromium", "google-chrome-stable", "google-chrome"]
-        .into_iter()
-        .find(|name| std::env::split_paths(&path).any(|d| d.join(name).is_file()))
-        .map(String::from)
+    [
+        "brave",
+        "brave-browser",
+        "chromium",
+        "google-chrome-stable",
+        "google-chrome",
+    ]
+    .into_iter()
+    .find(|name| std::env::split_paths(&path).any(|d| d.join(name).is_file()))
+    .map(String::from)
 }

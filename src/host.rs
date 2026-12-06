@@ -81,7 +81,10 @@ struct Failure {
 
 impl Failure {
     fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into() }
+        Self {
+            code,
+            message: message.into(),
+        }
     }
 }
 
@@ -172,9 +175,12 @@ impl Host {
                 }))
             }
 
-            Request::SaveNotes { pdf, notes, base_mtime, force } => {
-                self.save_notes(&pdf_path(&pdf)?, notes, base_mtime, force)
-            }
+            Request::SaveNotes {
+                pdf,
+                notes,
+                base_mtime,
+                force,
+            } => self.save_notes(&pdf_path(&pdf)?, notes, base_mtime, force),
 
             Request::AdoptNotes { pdf, from } => {
                 let pdf = pdf_path(&pdf)?;
@@ -233,7 +239,10 @@ mod tests {
 
     #[test]
     fn small_responses_are_not_chunked() {
-        assert_eq!(frames_for(1, r#"{"id":1}"#), vec![r#"{"id":1}"#.to_string()]);
+        assert_eq!(
+            frames_for(1, r#"{"id":1}"#),
+            vec![r#"{"id":1}"#.to_string()]
+        );
     }
 
     #[test]
@@ -275,18 +284,30 @@ mod tests {
         assert!(r["notes"].is_null() && r["mtime"].is_null());
 
         // first save: client saw no file
-        let r = call(&mut host, json!({"id": 2, "cmd": "save_notes", "pdf": pdf, "notes": notes}));
+        let r = call(
+            &mut host,
+            json!({"id": 2, "cmd": "save_notes", "pdf": pdf, "notes": notes}),
+        );
         assert_eq!(r["ok"], true, "{r}");
         let m1 = r["mtime"].as_str().unwrap().to_string();
 
         // stale client (still thinks there's no file) → conflict
-        let r = call(&mut host, json!({"id": 3, "cmd": "save_notes", "pdf": pdf, "notes": notes}));
+        let r = call(
+            &mut host,
+            json!({"id": 3, "cmd": "save_notes", "pdf": pdf, "notes": notes}),
+        );
         assert_eq!(r["code"], "conflict");
 
         // up-to-date client succeeds; force overrides
-        let r = call(&mut host, json!({"id": 4, "cmd": "save_notes", "pdf": pdf, "notes": notes, "base_mtime": m1}));
+        let r = call(
+            &mut host,
+            json!({"id": 4, "cmd": "save_notes", "pdf": pdf, "notes": notes, "base_mtime": m1}),
+        );
         assert_eq!(r["ok"], true);
-        let r = call(&mut host, json!({"id": 5, "cmd": "save_notes", "pdf": pdf, "notes": notes, "force": true}));
+        let r = call(
+            &mut host,
+            json!({"id": 5, "cmd": "save_notes", "pdf": pdf, "notes": notes, "force": true}),
+        );
         assert_eq!(r["ok"], true);
 
         // this session created the file, so there was nothing to back up
@@ -294,13 +315,21 @@ mod tests {
         assert!(!bak.exists());
         // a new session backs up the previous version once, before its first overwrite
         let mut next_session = Host::default();
-        let r = call(&mut next_session, json!({"id": 1, "cmd": "save_notes", "pdf": pdf, "notes": notes, "force": true}));
+        let r = call(
+            &mut next_session,
+            json!({"id": 1, "cmd": "save_notes", "pdf": pdf, "notes": notes, "force": true}),
+        );
         assert_eq!(r["ok"], true);
         assert!(bak.exists());
 
         // saved file is sorted
         let r = call(&mut host, json!({"id": 6, "cmd": "load_notes", "pdf": pdf}));
-        let ids: Vec<_> = r["notes"]["notes"].as_array().unwrap().iter().map(|n| n["id"].as_str().unwrap()).collect();
+        let ids: Vec<_> = r["notes"]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|n| n["id"].as_str().unwrap())
+            .collect();
         assert_eq!(ids, ["a", "loose", "b", "c"]);
     }
 
@@ -308,8 +337,14 @@ mod tests {
     fn bad_requests_get_error_responses() {
         let mut host = Host::default();
         let r = call(&mut host, json!({"id": 3, "cmd": "nope"}));
-        assert_eq!((r["id"].as_u64(), r["ok"].as_bool()), (Some(3), Some(false)));
-        let r = call(&mut host, json!({"id": 4, "cmd": "load_notes", "pdf": "/etc/passwd"}));
+        assert_eq!(
+            (r["id"].as_u64(), r["ok"].as_bool()),
+            (Some(3), Some(false))
+        );
+        let r = call(
+            &mut host,
+            json!({"id": 4, "cmd": "load_notes", "pdf": "/etc/passwd"}),
+        );
         assert_eq!(r["code"], "bad_path");
     }
 }
