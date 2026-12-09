@@ -3,20 +3,20 @@
 import { STORAGE } from './shared.js';
 import { DEFAULT_COLOR } from './tags.js';
 import { WPM_DEFAULT } from './rsvp_text.js';
+import { defaultState, migrate, DEFAULT_HEIGHT } from './dock_model.js';
 
 export const DEFAULT_PREFS = {
-  view: 'margin', // 'margin' | 'document'
-  docWidth: 520, // Document view pane, px
   notesHidden: false,
   color: DEFAULT_COLOR, // for new highlights
-  side: { open: false, tab: 'bookmarks' },
-  sideWidths: {}, // per sidebar tab, px
+  docks: defaultState(), // which panel is in which dock, and which are open (dock_model.js)
+  panelWidths: {}, // px per panel when in the left or right dock
+  bottomHeight: DEFAULT_HEIGHT, // px of the bottom dock
   rsvpWpm: WPM_DEFAULT, // speed reading, words per minute
 };
 
 export async function loadPrefs() {
   const { [STORAGE.prefs]: saved } = await chrome.storage.local.get(STORAGE.prefs);
-  return { ...DEFAULT_PREFS, ...saved };
+  return { ...DEFAULT_PREFS, ...migrate(saved) };
 }
 
 export function savePrefs(prefs) {

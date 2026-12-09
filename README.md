@@ -10,8 +10,8 @@ There are two ways to look at the notes. Press **V** to switch:
 - **Margin**: each note sits beside its highlight and scrolls with the page.
 - **Document**: all notes as one continuous text in reading order. You can write free-standing thoughts
   between them. Moving the cursor into a note brings its highlight into view; scrolling the PDF brings
-  the matching notes into view. Drag the divider to make it wider or narrower (or focus it and use
-  `←`/`→`).
+  the matching notes into view. It's a tab like the panels below, so it can sit on the right (the
+  default), the left or the bottom.
 
 Also in the viewer:
 
@@ -21,6 +21,10 @@ Also in the viewer:
   then `J`/`K` step through just that group. This works the same in both views. Clicking a `#tag` in
   a note picks its group too.
 - **Bookmarks** (`B`): the PDF's own outline. The section you're reading is marked as you scroll.
+- **Panels anywhere**: Bookmarks, Groups, Google AI and Document are tabs in docks to the left, right
+  and below the PDF. Drag a tab to reorder it, onto another dock's tabs, or onto an edge of the PDF to
+  move it there. Drag a dock's divider to resize it (or focus the divider and use the arrow keys). The
+  layout is remembered for all PDFs.
 - **Page box**: click the page number (or press `P`), type a page, press Enter. Page labels like `iv` work.
 - **Dark pages** (`T`): the pages are inverted to dark grey; highlight colours are not.
 - **Highlight opacity**: a slider at the top of the Groups panel (`G`) makes every highlight lighter
@@ -30,7 +34,7 @@ Also in the viewer:
   and its box appears so you can write; it goes away again when you move on and it's still empty.
   The switch applies to all PDFs.
 - **Ask Google AI**: select text, right-click → *Ask Google AI*, or press `A`. Google's AI Mode answer
-  opens in the sidebar. This is the only feature that goes online.
+  opens in its panel. This is the only feature that goes online.
 - **Speed reading** (`R`): select a passage and press `R` (or **Read** in the selection bar). With
   nothing selected, `R` reads the page you're on. The window dims and the words flash one at a time in
   the middle, each with one letter marked where your eye should rest. It starts at 450 words a minute;

@@ -82,29 +82,34 @@ export function toast(text) {
 const SPLITTER_STEP = 24; // px per arrow key press
 
 /**
- * Makes a vertical splitter draggable with the pointer and movable with ←/→.
+ * Makes a splitter draggable with the pointer and movable with the arrow keys. With axis 'x'
+ * (a vertical bar) it moves sideways with ←/→; with 'y' (a horizontal bar) up and down with ↑/↓.
  * @param {HTMLElement} el
- * @param {{drag: (clientX: number) => void, step: (px: number) => void, done: () => void}} on
- *   drag: pointer moved to clientX; step: arrow key, +px is rightwards; done: a resize finished
+ * @param {{axis?: 'x'|'y', drag: (pos: number) => void, step: (px: number) => void, done: () => void}} on
+ *   drag: pointer moved to clientX (or clientY); step: arrow key, +px is rightwards (or down);
+ *   done: a resize finished
  */
-export function wireSplitter(el, { drag, step, done }) {
+export function wireSplitter(el, { axis = 'x', drag, step, done }) {
+  const [back, fwd] = axis === 'y' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+  const cls = axis === 'y' ? 'resizing-y' : 'resizing';
   let dragging = false;
   el.addEventListener('pointerdown', (e) => {
     dragging = true;
     el.setPointerCapture(e.pointerId);
-    document.body.classList.add('resizing');
+    document.body.classList.add(cls);
   });
   el.addEventListener('pointermove', (e) => {
-    if (dragging) drag(e.clientX);
+    if (dragging) drag(axis === 'y' ? e.clientY : e.clientX);
   });
   el.addEventListener('pointerup', () => {
     dragging = false;
-    document.body.classList.remove('resizing');
+    document.body.classList.remove(cls);
     done();
   });
   el.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    step(e.key === 'ArrowRight' ? SPLITTER_STEP : -SPLITTER_STEP);
+    if (e.key !== back && e.key !== fwd) return;
+    e.preventDefault();
+    step(e.key === fwd ? SPLITTER_STEP : -SPLITTER_STEP);
     done();
   });
 }

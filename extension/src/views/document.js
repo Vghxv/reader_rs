@@ -23,15 +23,12 @@ export class DocumentView {
     this.onKey = onKey;
     this.wrap = document.getElementById('docWrap');
     this.pane = document.getElementById('docPane');
-    this.splitter = document.getElementById('splitter');
     this.marker = new EdgeMarker(this.wrap);
   }
 
-  mount(width) {
+  mount() {
     document.body.dataset.view = 'document';
     this.wrap.hidden = false;
-    this.splitter.hidden = false;
-    this.setWidth(width);
     this.pdf.setReservedRight(0);
     this.build();
     const on = (...args) => this.#listeners.on(...args);
@@ -55,12 +52,7 @@ export class DocumentView {
     this.#seq = [];
     this.pane.replaceChildren();
     this.wrap.hidden = true;
-    this.splitter.hidden = true;
     this.marker.hide();
-  }
-
-  setWidth(px) {
-    this.wrap.style.width = `${px}px`;
   }
 
   build() {

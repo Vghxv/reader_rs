@@ -12,7 +12,7 @@
 </head>
 <body data-view="margin">
   <header id="toolbar">
-    <button id="sideBtn" class="icon" aria-label="Sidebar" aria-controls="sidebar" aria-expanded="false" title="Bookmarks (B), groups (G), Google AI (A)">
+    <button id="sideBtn" class="icon" aria-label="Panels" aria-expanded="false" title="Show or hide panels: Bookmarks (B), Groups (G), Google AI (A)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
     <h1 id="docTitle">PDF Notes</h1>
@@ -41,45 +41,61 @@
   <div id="banners"></div>
 
   <main id="main">
-    <aside id="sidebar" hidden aria-label="Sidebar">
-      <div class="side-tabs" role="tablist">
-        <button role="tab" data-tab="bookmarks" aria-controls="panel-bookmarks" title="Bookmarks (B)">Bookmarks</button>
-        <button role="tab" data-tab="groups" aria-controls="panel-groups" title="Groups (G)">Groups</button>
-        <button role="tab" data-tab="ai" aria-controls="panel-ai" title="Google AI (A)">Google AI</button>
-        <button class="side-close" aria-label="Close sidebar" title="Close">×</button>
-      </div>
-      <div class="side-panel" id="panel-bookmarks" role="tabpanel"><p class="side-empty">Loading bookmarks…</p></div>
-      <div class="side-panel" id="panel-groups" role="tabpanel" hidden></div>
-      <div class="side-panel" id="panel-ai" role="tabpanel" hidden>
-        <form id="aiForm">
-          <input id="aiQuery" type="search" placeholder="Ask Google AI" aria-label="Question for Google AI" autocomplete="off">
-          <button type="button" id="aiOpen" class="icon" aria-label="Open in a new tab" title="Open in a new tab">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4"/></svg>
-          </button>
-        </form>
-        <div id="aiMode" class="seg" aria-label="Answer type">
-          <button data-mode="ai" title="Google's AI Mode answer">AI Mode</button>
-          <button data-mode="web" title="Regular results (may include an AI Overview)">Search</button>
+    <section id="dock-left" class="dock" data-dock="left" hidden aria-label="Left panels">
+      <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close left panels" title="Close">×</button></div>
+      <div class="dock-body">
+        <div class="dock-panel" id="panel-bookmarks" role="tabpanel"><p class="side-empty">Loading bookmarks…</p></div>
+        <div class="dock-panel" id="panel-groups" role="tabpanel" hidden></div>
+        <div class="dock-panel" id="panel-ai" role="tabpanel" hidden>
+          <form id="aiForm">
+            <input id="aiQuery" type="search" placeholder="Ask Google AI" aria-label="Question for Google AI" autocomplete="off">
+            <button type="button" id="aiOpen" class="icon" aria-label="Open in a new tab" title="Open in a new tab">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4"/></svg>
+            </button>
+          </form>
+          <div id="aiMode" class="seg" aria-label="Answer type">
+            <button data-mode="ai" title="Google's AI Mode answer">AI Mode</button>
+            <button data-mode="web" title="Regular results (may include an AI Overview)">Search</button>
+          </div>
+          <div id="aiEmpty" class="side-empty">
+            <p>Select a word or passage, then right-click and choose <b>Ask Google AI</b>, or press <kbd>A</kbd>.</p>
+            <p>You can also type a question above. Answers come from google.com, so this needs the internet.</p>
+          </div>
+          <iframe id="aiFrame" hidden title="Google AI answer" allow="clipboard-write"></iframe>
         </div>
-        <div id="aiEmpty" class="side-empty">
-          <p>Select a word or passage, then right-click and choose <b>Ask Google AI</b>, or press <kbd>A</kbd>.</p>
-          <p>You can also type a question above. Answers come from google.com, so this needs the internet.</p>
+      </div>
+    </section>
+    <div id="split-left" class="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize left panels" tabindex="0"></div>
+    <div id="centre">
+      <div id="pdfPane">
+        <div id="viewerContainer">
+          <div id="viewer" class="pdfViewer"></div>
+          <svg id="connectors" hidden aria-hidden="true"></svg>
+          <div id="notesColumn" hidden></div>
         </div>
-        <iframe id="aiFrame" hidden title="Google AI answer" allow="clipboard-write"></iframe>
+        <div id="dropZones" aria-hidden="true">
+          <div class="drop-zone" data-dock="left"><span>Left</span></div>
+          <div class="drop-zone" data-dock="right"><span>Right</span></div>
+          <div class="drop-zone" data-dock="bottom"><span>Bottom</span></div>
+        </div>
       </div>
-    </aside>
-    <div id="sideSplitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-    <div id="pdfPane">
-      <div id="viewerContainer">
-        <div id="viewer" class="pdfViewer"></div>
-        <svg id="connectors" hidden aria-hidden="true"></svg>
-        <div id="notesColumn" hidden></div>
+      <div id="split-bottom" class="splitter" hidden role="separator" aria-orientation="horizontal" aria-label="Resize bottom panels" tabindex="0"></div>
+      <section id="dock-bottom" class="dock" data-dock="bottom" hidden aria-label="Bottom panels">
+        <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close bottom panels" title="Close">×</button></div>
+        <div class="dock-body"></div>
+      </section>
+    </div>
+    <div id="split-right" class="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize right panels" tabindex="0"></div>
+    <section id="dock-right" class="dock" data-dock="right" hidden aria-label="Right panels">
+      <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close right panels" title="Close">×</button></div>
+      <div class="dock-body">
+        <div class="dock-panel" id="panel-document" role="tabpanel" hidden>
+          <div id="docWrap" hidden>
+            <div id="docPane"></div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div id="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize notes" tabindex="0"></div>
-    <div id="docWrap" hidden>
-      <div id="docPane"></div>
-    </div>
+    </section>
   </main>
 
   <section id="landing" hidden>
@@ -118,6 +134,7 @@
         <dt><kbd>V</kbd></dt><dd>Switch between Margin and Document view</dd>
         <dt><kbd>\</kbd></dt><dd>Hide or show notes</dd>
         <dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Bookmarks, Groups (also highlight opacity, and hiding empty note boxes)</dd>
+        <dt>Drag a tab</dt><dd>Move a panel to the left, right or bottom, or reorder its tabs</dd>
         <dt><kbd>P</kbd></dt><dd>Go to page</dd>
         <dt><kbd>T</kbd></dt><dd>Dark or light pages</dd>
         <dt><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom in, out, fit width</dd>

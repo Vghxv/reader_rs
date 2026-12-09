@@ -1,5 +1,5 @@
-// Viewer entry point: opens the PDF and its notes, then wires the views, toolbar, sidebar and
-// keyboard together. The pieces themselves live in their own modules.
+// Viewer entry point: opens the PDF and its notes, then wires the views, toolbar, panel docks
+// and keyboard together. The pieces themselves live in their own modules.
 import { Host } from './host.js';
 import { Store } from './store.js';
 import { PdfView } from './pdf_view.js';
@@ -8,10 +8,10 @@ import { linking } from './linking.js';
 import { firstAtOrAfter, compareKeys, sortKey } from './order.js';
 import { MarginView } from './views/margin.js';
 import { DocumentView } from './views/document.js';
-import { showBanner, hideBanner, toast, wireSplitter } from './ui.js';
+import { showBanner, hideBanner, toast } from './ui.js';
 import { filter } from './filter.js';
 import { COLORS, groupLabel } from './tags.js';
-import { Sidebar } from './sidebar.js';
+import { Docks } from './docks.js';
 import { Outline } from './outline.js';
 import { GroupsPanel } from './groups_panel.js';
 import { AiPanel } from './ai_panel.js';
@@ -34,8 +34,6 @@ const STATUS_TEXT = {
   conflict: 'Not saved: file changed elsewhere',
 };
 const WHEEL_ZOOM_STEP = 1.1;
-const MIN_DOC_WIDTH = 300;
-const MIN_PDF_WIDTH = 360; // what the Document view pane always leaves for the PDF
 
 const fileUrl = new URLSearchParams(location.search).get('file');
 
@@ -53,7 +51,7 @@ const views = {
 let prefs = { ...DEFAULT_PREFS };
 let view = null; // the mounted notes view, or null while notes are hidden
 let selBar = null;
-let sidebar = null;
+let docks = null;
 let outline = null;
 let ai = null;
 let rsvp = null;
@@ -110,9 +108,9 @@ async function main() {
   });
   await checkLoaded(loaded);
   await position.restore();
+  wireDocks();
   applyView();
   wireUi();
-  wireSidebar();
   rememberRecent(fileUrl, name);
 }
 
@@ -168,48 +166,52 @@ async function checkLoaded(loaded) {
 }
 
 // ---------------------------------------------------------------- views
+// Document view is on while its tab is showing in a dock; otherwise the notes are in the margin.
+function currentView() {
+  return docks.isOpen('document') ? 'document' : 'margin';
+}
+
 function applyView() {
-  view?.unmount();
-  view = null;
+  const name = currentView();
   document.body.dataset.notesHidden = String(prefs.notesHidden);
   for (const b of $('viewToggle').querySelectorAll('button')) {
-    b.setAttribute('aria-pressed', String(b.dataset.view === prefs.view));
+    b.setAttribute('aria-pressed', String(b.dataset.view === name));
   }
-  if (prefs.notesHidden) {
-    document.body.dataset.view = prefs.view;
+  const want = prefs.notesHidden ? null : views[name];
+  if (want === view) return;
+  const active = document.activeElement;
+  if (active?.tagName === 'TEXTAREA' && active.closest('#docPane, #notesColumn')) active.blur();
+  view?.unmount();
+  view = want;
+  if (!view) {
+    document.body.dataset.view = name;
     pdfView.setReservedRight(0);
     return;
   }
-  view = views[prefs.view] ?? views.margin;
-  view.mount(clampDocWidth(prefs.docWidth));
+  view.mount();
   highlights.updateMarker();
+  if (linking.active) linking.setActive(linking.active, 'keys');
 }
 
 function setView(name) {
-  if (prefs.view === name && !prefs.notesHidden) return;
+  if (currentView() === name && !prefs.notesHidden) return;
   const active = document.activeElement;
   if (active?.tagName === 'TEXTAREA') active.blur();
-  prefs.view = name;
-  prefs.notesHidden = false;
-  savePrefs(prefs);
+  if (prefs.notesHidden) {
+    prefs.notesHidden = false;
+    savePrefs(prefs);
+    docks.setSuppressed('document', false);
+  }
+  if (name === 'document') docks.show('document');
+  else docks.hide('document');
   applyView();
-  if (linking.active) linking.setActive(linking.active, 'keys');
 }
 
 function toggleNotes() {
   prefs.notesHidden = !prefs.notesHidden;
   savePrefs(prefs);
+  docks.setSuppressed('document', prefs.notesHidden);
   applyView();
-}
-
-function clampDocWidth(w) {
-  const max = Math.max(MIN_DOC_WIDTH, $('main').clientWidth - (sidebar?.width ?? 0) - MIN_PDF_WIDTH);
-  return clamp(w, MIN_DOC_WIDTH, max);
-}
-
-function setDocWidth(w) {
-  prefs.docWidth = clampDocWidth(w);
-  views.document.setWidth(prefs.docWidth);
 }
 
 // ---------------------------------------------------------------- notes actions
@@ -379,11 +381,6 @@ function wireUi() {
     },
     onPage: (n) => readPage(n, true),
   });
-  wireSplitter($('splitter'), {
-    drag: (x) => setDocWidth($('main').getBoundingClientRect().right - x),
-    step: (px) => setDocWidth(prefs.docWidth - px), // the pane is right of the splitter
-    done: () => savePrefs(prefs),
-  });
   installShortcuts({
     zoomBy: (f) => pdfView.zoomBy(f),
     fit: () => pdfView.fit(),
@@ -395,17 +392,16 @@ function wireUi() {
     highlight: () => createFromSelection(false),
     color: (i) => pickColor(COLORS[i]),
     ask: () => askAi(selectedText()),
-    toggleSidebar: (tab) => sidebar.toggle(tab),
+    togglePanel: (panel) => docks.toggle(panel),
     focusPage: () => pageNav.focus(),
     toggleTheme,
     deleteActive: () => !!linking.active && (deleteNote(linking.active), true),
-    toggleView: () => setView(prefs.view === 'margin' ? 'document' : 'margin'),
+    toggleView: () => setView(currentView() === 'margin' ? 'document' : 'margin'),
     toggleNotes,
     jump,
     editActive: () => !!linking.active && (linking.requestEdit(linking.active), true),
     rsvp: startRsvp,
   });
-  addEventListener('resize', () => views.document.setWidth(clampDocWidth(prefs.docWidth)));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store.flush());
   addEventListener('pagehide', () => store.flush());
 }
@@ -468,35 +464,42 @@ function toggleHelp(force) {
   h.hidden = force === undefined ? !h.hidden : !force;
 }
 
-// ---------------------------------------------------------------- sidebar, groups, AI
-function wireSidebar() {
-  sidebar = new Sidebar(prefs.sideWidths);
-  outline = new Outline($('panel-bookmarks'), pdfView, () => sidebar.open && sidebar.tab === 'bookmarks');
+// ---------------------------------------------------------------- docks: bookmarks, groups, AI
+function wireDocks() {
+  docks = new Docks({
+    state: prefs.docks,
+    widths: prefs.panelWidths,
+    height: prefs.bottomHeight,
+    button: $('sideBtn'),
+  });
+  docks.setSuppressed('document', prefs.notesHidden);
+  // Google AI isn't reopened on load: it would go online without being asked.
+  docks.hide('ai');
+  outline = new Outline($('panel-bookmarks'), pdfView, () => docks.isVisible('bookmarks'));
   outline.load();
   new GroupsPanel($('panel-groups'), store).render();
   store.addEventListener('meta', paintColorDots);
   store.addEventListener('reset', paintColorDots);
   paintColorDots();
-  ai = new AiPanel($('panel-ai'), { onShow: () => sidebar.show('ai') });
-  sidebar.addEventListener('change', (e) => {
-    prefs.side = { open: e.detail.open, tab: e.detail.tab };
+  ai = new AiPanel($('panel-ai'), { onShow: () => docks.show('ai') });
+  docks.addEventListener('change', (e) => {
+    prefs.docks = e.detail.state;
     savePrefs(prefs);
-    views.document.setWidth(clampDocWidth(prefs.docWidth));
-    if (e.detail.open && e.detail.tab === 'bookmarks') outline.update();
+    applyView();
+    if (e.detail.shown.has('bookmarks')) outline.update();
   });
-  sidebar.addEventListener('resize', (e) => {
-    prefs.sideWidths = e.detail.widths;
+  docks.addEventListener('resize', (e) => {
+    prefs.panelWidths = e.detail.widths;
+    prefs.bottomHeight = e.detail.height;
     savePrefs(prefs);
   });
-  // Google AI isn't reopened on load: it would go online without being asked.
-  if (prefs.side.open && prefs.side.tab !== 'ai') sidebar.show(prefs.side.tab);
 }
 
 function askAi(text) {
   if (!ai) return;
   if (text) ai.ask(text);
   else {
-    sidebar.show('ai');
+    docks.show('ai');
     ai.focus();
   }
 }
