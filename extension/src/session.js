@@ -2,6 +2,7 @@
 // preferences shared by all PDFs, and where you were reading in each PDF.
 import { STORAGE } from './shared.js';
 import { DEFAULT_COLOR } from './tags.js';
+import { WPM_DEFAULT } from './rsvp_text.js';
 
 export const DEFAULT_PREFS = {
   view: 'margin', // 'margin' | 'document'
@@ -10,6 +11,7 @@ export const DEFAULT_PREFS = {
   color: DEFAULT_COLOR, // for new highlights
   side: { open: false, tab: 'bookmarks' },
   sideWidths: {}, // per sidebar tab, px
+  rsvpWpm: WPM_DEFAULT, // speed reading, words per minute
 };
 
 export async function loadPrefs() {

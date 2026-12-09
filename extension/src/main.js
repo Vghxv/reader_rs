@@ -15,6 +15,7 @@ import { Sidebar } from './sidebar.js';
 import { Outline } from './outline.js';
 import { GroupsPanel } from './groups_panel.js';
 import { AiPanel } from './ai_panel.js';
+import { RsvpPlayer } from './rsvp.js';
 import { initTheme, toggleTheme } from './theme.js';
 import { PageNav } from './page_nav.js';
 import { SelectionBar, selectedText } from './selection_bar.js';
@@ -55,6 +56,7 @@ let selBar = null;
 let sidebar = null;
 let outline = null;
 let ai = null;
+let rsvp = null;
 let myTabId = null;
 
 // ---------------------------------------------------------------- startup
@@ -294,6 +296,30 @@ function editorKeys(e, ed) {
   }
 }
 
+// ---------------------------------------------------------------- speed reading
+/** R: speed-read the selected text, or the page you're on when nothing is selected. */
+function startRsvp() {
+  const text = highlights.captureSelection()?.quote || selectedText();
+  if (!text) return readPage(pdfView.currentPage, false);
+  getSelection().removeAllRanges();
+  selBar.hide();
+  rsvp.open({ text, label: 'Selection' });
+}
+
+/** Speed-reads page n; `follow` also scrolls the PDF there (J/K while reading). */
+async function readPage(n, follow) {
+  if (n < 1) return toast('This is the first page');
+  if (n > pdfView.pageCount) return toast('This is the last page');
+  let text = '';
+  try {
+    text = await pdfView.pageText(n);
+  } catch (e) {
+    console.warn('cannot read page text', n, e);
+  }
+  if (!rsvp.open({ text, label: `Page ${n}`, page: n })) return toast(`No text on page ${n}`);
+  if (follow) pdfView.scrollToPos(n, 0, 0);
+}
+
 /** Esc outside a note: close the topmost thing, one per press. */
 function escape() {
   if (!$('help').hidden) return toggleHelp(false);
@@ -342,8 +368,17 @@ function wireUi() {
     highlight: () => createFromSelection(false),
     ask: askAi,
     color: setColor,
+    read: startRsvp,
   });
   paintColorDots();
+  rsvp = new RsvpPlayer($('rsvp'), {
+    wpm: prefs.rsvpWpm,
+    onWpm: (wpm) => {
+      prefs.rsvpWpm = wpm;
+      savePrefs(prefs);
+    },
+    onPage: (n) => readPage(n, true),
+  });
   wireSplitter($('splitter'), {
     drag: (x) => setDocWidth($('main').getBoundingClientRect().right - x),
     step: (px) => setDocWidth(prefs.docWidth - px), // the pane is right of the splitter
@@ -368,6 +403,7 @@ function wireUi() {
     toggleNotes,
     jump,
     editActive: () => !!linking.active && (linking.requestEdit(linking.active), true),
+    rsvp: startRsvp,
   });
   addEventListener('resize', () => views.document.setWidth(clampDocWidth(prefs.docWidth)));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store.flush());

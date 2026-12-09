@@ -1,5 +1,5 @@
 // The small toolbar that appears beside text selected in the PDF: highlight colour dots, then
-// Note, Highlight and Ask.
+// Note, Highlight, Ask and Read.
 import { COLORS, groupLabel } from './tags.js';
 import { collapseWs } from './util.js';
 
@@ -16,7 +16,7 @@ export class SelectionBar {
    * @param {HTMLElement} el
    * @param {import('./pdf_view.js').PdfView} pdfView
    * @param {{note: () => void, highlight: () => void, ask: (text: string) => void,
-   *          color: (color: string) => void}} on
+   *          color: (color: string) => void, read: () => void}} on
    */
   constructor(el, pdfView, on) {
     this.el = el;
@@ -29,6 +29,7 @@ export class SelectionBar {
       this.hide();
       on.ask(text);
     });
+    el.querySelector('[data-act=read]').addEventListener('click', () => on.read());
     for (const dot of this.#dots()) dot.addEventListener('click', () => on.color(dot.dataset.color));
 
     const maybeShow = () => setTimeout(() => this.#place(), 0);

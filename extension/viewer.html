@@ -96,6 +96,7 @@
     <button data-act="note" class="act">Note <kbd>N</kbd></button>
     <button data-act="highlight" class="act">Highlight <kbd>H</kbd></button>
     <button data-act="ask" class="act" title="Ask Google AI about the selection">Ask <kbd>A</kbd></button>
+    <button data-act="read" class="act" title="Speed-read the selection, one word at a time">Read <kbd>R</kbd></button>
   </div>
 
   <div id="help" hidden role="dialog" aria-label="Keyboard shortcuts">
@@ -105,6 +106,7 @@
         <dt><kbd>N</kbd></dt><dd>Note on the selected text</dd>
         <dt><kbd>H</kbd></dt><dd>Highlight the selected text without a note</dd>
         <dt><kbd>A</kbd></dt><dd>Ask Google AI about the selected text (also on right-click)</dd>
+        <dt><kbd>R</kbd></dt><dd>Speed-read the selected text, or the whole page if nothing is selected</dd>
         <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Highlight colour (recolours the active note if nothing is selected)</dd>
         <dt><kbd>Esc</kbd></dt><dd>Stop editing; press again to show all groups</dd>
         <dt><kbd>Enter</kbd></dt><dd>Edit the active note</dd>
@@ -128,7 +130,36 @@
         <dt><kbd>⌫</kbd> in an empty thought</dt><dd>Remove it</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Document view: jump into the first / last note (works when you're not typing too)</dd>
       </dl>
+      <h2>Speed reading</h2>
+      <dl>
+        <dt><kbd>Space</kbd></dt><dd>Pause (shows the sentence you're in) or play</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back to the start of the sentence, or on to the next one</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Faster / slower (360–900 words a minute; the mouse wheel works too)</dd>
+        <dt><kbd>R</kbd></dt><dd>Start again</dd>
+        <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Reading a page: next / previous page</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Stop</dd>
+      </dl>
       <p class="fine">Notes support Markdown and math: <code>**bold**</code>, <code>- list</code>, <code>$e^{i\pi}$</code>, <code>$$\int x\,dx$$</code>.</p>
+    </div>
+  </div>
+  <div id="rsvp" hidden role="dialog" aria-modal="true" aria-label="Speed reading">
+    <div class="rsvp-card" tabindex="-1">
+      <div class="rsvp-stage" title="Pause or play (Space)">
+        <div class="rsvp-word" aria-hidden="true"><span class="l"></span><span class="p"></span><span class="r"></span></div>
+      </div>
+      <p class="rsvp-context" hidden></p>
+      <div class="rsvp-progress" aria-hidden="true"><div></div></div>
+      <div class="rsvp-bar">
+        <button type="button" class="rsvp-play">Pause</button>
+        <span class="rsvp-label"></span>
+        <span class="rsvp-left"></span>
+        <label class="rsvp-speed">
+          <input type="range" min="360" max="900" step="30" aria-label="Words per minute">
+          <output></output>
+        </label>
+        <button type="button" class="rsvp-close" aria-label="Close" title="Close (Esc)">×</button>
+      </div>
+      <p class="rsvp-hint"></p>
     </div>
   </div>
   <div id="toast" hidden role="status"></div>

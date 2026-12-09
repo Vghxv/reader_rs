@@ -31,6 +31,12 @@ Also in the viewer:
   The switch applies to all PDFs.
 - **Ask Google AI**: select text, right-click → *Ask Google AI*, or press `A`. Google's AI Mode answer
   opens in the sidebar. This is the only feature that goes online.
+- **Speed reading** (`R`): select a passage and press `R` (or **Read** in the selection bar). With
+  nothing selected, `R` reads the page you're on. The window dims and the words flash one at a time in
+  the middle, each with one letter marked where your eye should rest. It starts at 450 words a minute;
+  `↑`/`↓`, the slider or the mouse wheel set anything from 360 to 900, and the speed is remembered.
+  `Space` pauses and shows the sentence you're in, `←`/`→` go back or forward a sentence, `J`/`K` read
+  the next or previous page, `Esc` stops.
 - **On/off**: the switch in the extension's toolbar popup turns the takeover off, so PDFs open in
   Brave's own viewer again (and the current tab switches over). The popup also has a box to open a
   PDF by its path and a list of recently opened PDFs (these still open with notes when the switch is off).
@@ -66,6 +72,7 @@ Also in the viewer:
 | `N` / `H` | Note on / highlight the selected text |
 | `1`–`4` | Highlight colour (recolours the active note when nothing is selected) |
 | `A` | Ask Google AI about the selected text |
+| `R` | Speed-read the selected text, or the whole page when nothing is selected |
 | `Esc`, `Enter` | Stop editing (again: show all groups), edit the active note |
 | `J` / `K` | Next / previous note (within the picked group) |
 | `D`, `Delete` or `Backspace` | Delete the active note |
@@ -99,7 +106,7 @@ If the notes file changes while it's open (another tab, a sync tool), autosave p
 
 ```sh
 cargo test                    # Rust: framing, chunking, saving, conflicts, orphans, export, install, a full host session
-node --test extension/test    # JS: reading order, card layout, selection rects, math parsing, tags
+node --test extension/test    # JS: reading order, card layout, selection rects, math parsing, tags, speed-reading timing
 ./scripts/vendor.sh           # re-fetch pinned PDF.js / KaTeX / marked / DOMPurify into extension/vendor
 ./scripts/gen_key.sh          # prints the manifest key and extension ID (key.pem stays out of git)
 ```

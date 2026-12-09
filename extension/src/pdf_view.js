@@ -2,6 +2,7 @@
 // where a page (or a point on it) sits in the scroll area, what's visible, zoom/fit.
 import * as pdfjsLib from '../vendor/pdfjs/pdf.min.mjs';
 import { destPage, destPoint, explicitDest } from './pdf_dest.js';
+import { pageText } from './rsvp_text.js';
 import { clamp, reducedMotion } from './util.js';
 
 globalThis.pdfjsLib = pdfjsLib; // pdf_viewer.mjs reads the library from here
@@ -78,6 +79,17 @@ export class PdfView extends EventTarget {
 
   get fingerprint() {
     return this.doc?.fingerprints?.[0] ?? '';
+  }
+
+  /** The page PDF.js counts as current (mostly in view), 1-based. */
+  get currentPage() {
+    return this.viewer.currentPageNumber || 1;
+  }
+
+  /** A page's text, read from the PDF itself (doesn't need the page to be drawn). */
+  async pageText(n) {
+    const page = await this.doc.getPage(n);
+    return pageText(await page.getTextContent());
   }
 
   pageDiv(n) {

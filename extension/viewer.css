@@ -556,3 +556,78 @@ li[aria-expanded='true'] > .ol-row .ol-twisty::before { rotate: 90deg; }
 [hidden] { display: none !important; }
 body[data-notes-hidden='true'] #notesColumn,
 body[data-notes-hidden='true'] #connectors { display: none; }
+
+/* ---------------------------------------------------------------- speed reading (RSVP) */
+#rsvp {
+  position: fixed;
+  inset: 0;
+  z-index: 25; /* above the selection bar, below the toast */
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.62);
+  --pivot: #e5484d;
+}
+:root[data-theme='dark'] #rsvp { --pivot: #ff6b6b; }
+#rsvp[hidden] { display: none; }
+.rsvp-card {
+  width: min(720px, 92vw);
+  padding: 18px 22px 12px;
+  background: var(--paper);
+  color: var(--graphite);
+  border-radius: 10px;
+  box-shadow: 0 14px 50px rgb(0 0 0 / 0.35);
+  outline: none;
+}
+.rsvp-stage {
+  position: relative;
+  padding: 26px 0;
+  cursor: pointer;
+  user-select: none;
+}
+/* Ticks above and below the pivot letter, which always sits in the middle. */
+.rsvp-stage::before, .rsvp-stage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 12px;
+  translate: -50% 0;
+  background: var(--rule);
+}
+.rsvp-stage::before { top: 6px; }
+.rsvp-stage::after { bottom: 6px; }
+.rsvp-word {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  font: 46px/1.2 var(--serif);
+  white-space: pre;
+  overflow: hidden;
+}
+.rsvp-word .l { text-align: right; }
+.rsvp-word .p { color: var(--pivot); }
+.rsvp-word .r { text-align: left; }
+#rsvp[data-state='paused'] .rsvp-word { opacity: 0.55; }
+.rsvp-context {
+  margin: 0 0 12px;
+  font: 15px/1.5 var(--serif);
+  color: var(--pencil);
+  text-align: center;
+}
+.rsvp-context b { color: var(--graphite); }
+.rsvp-progress { height: 3px; background: var(--wash); border-radius: 2px; overflow: hidden; }
+.rsvp-progress > div { height: 100%; width: 0; background: var(--pencil); }
+.rsvp-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  color: var(--pencil);
+  font-variant-numeric: tabular-nums;
+}
+.rsvp-play { min-width: 64px; border-color: var(--rule); color: var(--graphite); }
+.rsvp-label { color: var(--graphite); }
+.rsvp-speed { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.rsvp-speed input { width: 150px; accent-color: var(--graphite); }
+.rsvp-speed output { min-width: 7ch; text-align: right; }
+.rsvp-close { font-size: 16px; line-height: 1; }
+.rsvp-hint { margin: 8px 0 0; font-size: 12px; color: var(--pencil); text-align: center; }

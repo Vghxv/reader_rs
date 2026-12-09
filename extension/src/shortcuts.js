@@ -12,7 +12,7 @@ export const ZOOM_STEP = 1.15;
  *   zoomBy(factor), fit(), history(dir: -1|1), editEdge('first'|'last') → used?,
  *   escape(), toggleHelp(), note() → used?, highlight() → used?, color(index 0–3), ask(),
  *   toggleSidebar(tab), focusPage(), toggleTheme(), deleteActive() → used?, toggleView(),
- *   toggleNotes(), jump(dir: -1|1), editActive() → used?
+ *   toggleNotes(), jump(dir: -1|1), editActive() → used?, rsvp()
  */
 export function installShortcuts(act) {
   const withCtrl = {
@@ -31,6 +31,7 @@ export function installShortcuts(act) {
     n: () => act.note(),
     h: () => act.highlight(),
     a: () => (act.ask(), true),
+    r: () => (act.rsvp(), true),
     b: () => (act.toggleSidebar('bookmarks'), true),
     g: () => (act.toggleSidebar('groups'), true),
     p: () => (act.focusPage(), true),
