@@ -124,3 +124,14 @@ How it fits together:
   rule (declarativeNetRequest) drops that refusal header from google.com frames the viewer opens. This is
   why the extension asks for access to google.com. Inside the panel you see Google signed out if Brave
   blocks its cookies there; the ↗ button opens the same question in a normal tab.
+
+## License
+
+Copyright (C) 2026 Vincent
+
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+The libraries in `extension/vendor/` keep their own licenses (MIT or Apache-2.0); see the license
+files next to them.
