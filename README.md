@@ -84,7 +84,7 @@ Also in the viewer:
 | `U` or `Ctrl+Z`, `Ctrl+R` | Undo, redo (note changes: new, delete, colour, typing, colour names). `Ctrl+Y` and `Ctrl+Shift+Z` also redo |
 | `V`, `\` | Switch view, hide notes |
 | `B`, `G`, `P`, `T` | Bookmarks, Groups, go to page, dark/light pages |
-| `Ctrl` `+` `−` `0` | Zoom in, out, fit width (`Ctrl` + scroll wheel also zooms) |
+| `Ctrl` `+` `−` `0`, `F` | Zoom in, out, fit width (`F` also fits; `Ctrl` + scroll wheel also zooms) |
 | `?` | All shortcuts |
 
 Document view adds: `↑`/`↓` move between notes; `Shift+Enter` starts a free-standing thought after the

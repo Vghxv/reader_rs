@@ -34,6 +34,7 @@ export function installShortcuts(act) {
     r: () => (act.rsvp(), true),
     b: () => (act.togglePanel('bookmarks'), true),
     g: () => (act.togglePanel('groups'), true),
+    f: () => (act.fit(), true),
     p: () => (act.focusPage(), true),
     t: () => act.toggleTheme(),
     u: () => act.history(-1),
