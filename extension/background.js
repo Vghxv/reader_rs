@@ -1,20 +1,16 @@
 // Opens local PDFs (file://…/*.pdf) in the notes viewer instead of the built-in viewer, unless
 // that's switched off in the toolbar popup. Needs "Allow access to file URLs" for this extension.
 // Also adds "Ask Google AI" to the right-click menu inside the viewer.
-const VIEWER = chrome.runtime.getURL('viewer.html');
-const MENU_ID = 'ask-google-ai';
+import { isPdfPath, takeoverEnabled, viewerBase, viewerUrl } from './src/shared.js';
 
-export function viewerUrl(fileUrl) {
-  return `${VIEWER}?file=${encodeURIComponent(fileUrl)}`;
-}
+const MENU_ID = 'ask-google-ai';
 
 chrome.webNavigation.onBeforeNavigate.addListener(
   async (d) => {
     if (d.frameId !== 0) return;
     const url = new URL(d.url);
-    if (!/\.pdf$/i.test(url.pathname)) return;
-    const { takeover = true } = await chrome.storage.local.get('takeover');
-    if (!takeover) return;
+    if (!isPdfPath(url.pathname)) return;
+    if (!(await takeoverEnabled())) return;
     url.hash = '';
     chrome.tabs.update(d.tabId, { url: viewerUrl(url.href) });
   },
@@ -27,7 +23,7 @@ chrome.runtime.onInstalled.addListener(() => {
       id: MENU_ID,
       title: 'Ask Google AI about “%s”',
       contexts: ['selection'],
-      documentUrlPatterns: [`${VIEWER}*`],
+      documentUrlPatterns: [`${viewerBase()}*`],
     });
   });
 });

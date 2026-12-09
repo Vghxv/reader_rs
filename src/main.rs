@@ -7,7 +7,7 @@ mod protocol;
 use anyhow::{Context, Result, anyhow};
 use clap::{Parser, Subcommand};
 use install::Browser;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
 
 /// Take notes on local PDFs in Brave. Notes are saved next to each PDF.
@@ -74,8 +74,18 @@ fn main() -> ExitCode {
 
 fn run_cli(cli: Cli) -> Result<()> {
     match cli.command {
-        Cmd::Install { browsers, extension_id, desktop, config_dir } => {
-            let files = install::install(&install::Options { browsers, extension_id, desktop, config_dir })?;
+        Cmd::Install {
+            browsers,
+            extension_id,
+            desktop,
+            config_dir,
+        } => {
+            let files = install::install(&install::Options {
+                browsers,
+                extension_id,
+                desktop,
+                config_dir,
+            })?;
             for f in files {
                 println!("wrote {}", f.display());
             }
@@ -84,18 +94,19 @@ fn run_cli(cli: Cli) -> Result<()> {
                  open its Details and turn on \"Allow access to file URLs\", then open any local PDF."
             );
         }
-        Cmd::Uninstall { browsers, config_dir } => {
-            for f in install::uninstall(&browsers, &config_dir)? {
+        Cmd::Uninstall {
+            browsers,
+            config_dir,
+        } => {
+            for f in install::uninstall(&browsers, config_dir.as_deref())? {
                 println!("removed {}", f.display());
             }
         }
         Cmd::Open { pdf } => open_in_browser(&pdf)?,
         Cmd::Export { pdf, stdout } => {
-            let pdf = notes::resolve_pdf(&absolute(&pdf)?)?;
+            let pdf = resolve_arg(&pdf)?;
             if stdout {
-                let file = notes::load(&notes::sidecar_path(&pdf))?
-                    .ok_or_else(|| anyhow!("no notes yet for {}", pdf.display()))?;
-                print!("{}", export::to_markdown(&file));
+                print!("{}", export::to_markdown(&notes::load_for(&pdf)?));
             } else {
                 let (path, _) = export::export_file(&pdf)?;
                 println!("wrote {}", path.display());
@@ -106,14 +117,16 @@ fn run_cli(cli: Cli) -> Result<()> {
     Ok(())
 }
 
-fn absolute(p: &PathBuf) -> Result<String> {
+/// A PDF named on the command line (relative paths are fine there).
+fn resolve_arg(p: &Path) -> Result<PathBuf> {
     let abs = std::path::absolute(p).with_context(|| format!("bad path {}", p.display()))?;
-    Ok(abs.to_string_lossy().into_owned())
+    notes::resolve_pdf(&abs.to_string_lossy())
 }
 
-fn open_in_browser(pdf: &PathBuf) -> Result<()> {
-    let pdf = notes::resolve_pdf(&absolute(pdf)?)?;
-    let url = url::Url::from_file_path(&pdf).map_err(|_| anyhow!("cannot make a URL for {}", pdf.display()))?;
+fn open_in_browser(pdf: &Path) -> Result<()> {
+    let pdf = resolve_arg(pdf)?;
+    let url = url::Url::from_file_path(&pdf)
+        .map_err(|_| anyhow!("cannot make a URL for {}", pdf.display()))?;
     let browser = find_browser().ok_or_else(|| {
         anyhow!("no browser found; set READER_BROWSER to your browser's command (e.g. brave)")
     })?;
@@ -129,12 +142,19 @@ fn open_in_browser(pdf: &PathBuf) -> Result<()> {
 
 fn find_browser() -> Option<String> {
     if let Ok(b) = std::env::var("READER_BROWSER")
-        && !b.is_empty() {
-            return Some(b);
-        }
+        && !b.is_empty()
+    {
+        return Some(b);
+    }
     let path = std::env::var_os("PATH")?;
-    ["brave", "brave-browser", "chromium", "google-chrome-stable", "google-chrome"]
-        .into_iter()
-        .find(|name| std::env::split_paths(&path).any(|d| d.join(name).is_file()))
-        .map(String::from)
+    [
+        "brave",
+        "brave-browser",
+        "chromium",
+        "google-chrome-stable",
+        "google-chrome",
+    ]
+    .into_iter()
+    .find(|name| std::env::split_paths(&path).any(|d| d.join(name).is_file()))
+    .map(String::from)
 }

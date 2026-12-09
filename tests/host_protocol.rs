@@ -22,12 +22,18 @@ impl HostProc {
             .unwrap();
         let stdin = child.stdin.take().unwrap();
         let stdout = child.stdout.take().unwrap();
-        HostProc { child, stdin, stdout }
+        HostProc {
+            child,
+            stdin,
+            stdout,
+        }
     }
 
     fn send(&mut self, msg: Value) {
         let bytes = msg.to_string().into_bytes();
-        self.stdin.write_all(&(bytes.len() as u32).to_ne_bytes()).unwrap();
+        self.stdin
+            .write_all(&(bytes.len() as u32).to_ne_bytes())
+            .unwrap();
         self.stdin.write_all(&bytes).unwrap();
         self.stdin.flush().unwrap();
     }
@@ -36,7 +42,10 @@ impl HostProc {
         let mut len = [0u8; 4];
         self.stdout.read_exact(&mut len).unwrap();
         let len = u32::from_ne_bytes(len) as usize;
-        assert!(len <= 1024 * 1024, "frame over the browser's 1 MB limit: {len}");
+        assert!(
+            len <= 1024 * 1024,
+            "frame over the browser's 1 MB limit: {len}"
+        );
         let mut buf = vec![0u8; len];
         self.stdout.read_exact(&mut buf).unwrap();
         serde_json::from_slice(&buf).unwrap()
@@ -110,7 +119,12 @@ fn full_session_over_pipes() {
 
     let r = h.call(json!({"id": 5, "cmd": "export_md", "pdf": pdf_url}));
     assert_eq!(r["ok"], true);
-    assert!(r["markdown"].as_str().unwrap().starts_with("# Notes: paper one.pdf"));
+    assert!(
+        r["markdown"]
+            .as_str()
+            .unwrap()
+            .starts_with("# Notes: paper one.pdf")
+    );
     assert!(dir.path().join("paper one.pdf.notes.md").exists());
 
     let r = h.call(json!({"id": 6, "cmd": "read_pdf", "pdf": pdf_url}));
@@ -122,13 +136,19 @@ fn full_session_over_pipes() {
     let r = h.call(json!({"id": 7, "cmd": "load_notes", "pdf": renamed.to_str().unwrap(), "fingerprint": "fp1"}));
     assert!(r["notes"].is_null());
     let orphan = r["orphans"][0]["path"].as_str().unwrap().to_string();
-    let r = h.call(json!({"id": 8, "cmd": "adopt_notes", "pdf": renamed.to_str().unwrap(), "from": orphan}));
+    let r = h.call(
+        json!({"id": 8, "cmd": "adopt_notes", "pdf": renamed.to_str().unwrap(), "from": orphan}),
+    );
     assert_eq!(r["ok"], true, "{r}");
     assert_eq!(r["notes"]["pdf"]["file_name"], "paper two.pdf");
     assert!(dir.path().join("paper two.pdf.notes.json").exists());
 
     // Closing stdin (tab closed) ends the host cleanly.
-    let HostProc { mut child, stdin, stdout: _stdout } = h;
+    let HostProc {
+        mut child,
+        stdin,
+        stdout: _stdout,
+    } = h;
     drop(stdin);
     assert!(child.wait().unwrap().success());
 }

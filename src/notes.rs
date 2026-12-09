@@ -14,7 +14,11 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 pub const SIDECAR_SUFFIX: &str = ".notes.json";
+pub const MARKDOWN_SUFFIX: &str = ".notes.md";
+pub const BACKUP_SUFFIX: &str = ".bak";
 pub const FORMAT_VERSION: u32 = 1;
+/// Highlight colour of a note that doesn't name one.
+pub const DEFAULT_COLOR: &str = "yellow";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct NotesFile {
@@ -154,16 +158,26 @@ fn has_pdf_ext(p: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
 }
 
+/// `path` with `suffix` appended to its file name (`book.pdf` → `book.pdf<suffix>`).
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.file_name().unwrap_or_default().to_os_string();
+    name.push(suffix);
+    path.with_file_name(name)
+}
+
 pub fn sidecar_path(pdf: &Path) -> PathBuf {
-    let mut name = pdf.file_name().unwrap_or_default().to_os_string();
-    name.push(SIDECAR_SUFFIX);
-    pdf.with_file_name(name)
+    with_suffix(pdf, SIDECAR_SUFFIX)
 }
 
 pub fn markdown_path(pdf: &Path) -> PathBuf {
-    let mut name = pdf.file_name().unwrap_or_default().to_os_string();
-    name.push(".notes.md");
-    pdf.with_file_name(name)
+    with_suffix(pdf, MARKDOWN_SUFFIX)
+}
+
+/// The last component of `path` as a string ("" if there is none).
+pub fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// mtime in nanoseconds since the epoch, as a string (too big for a JS number).
@@ -182,6 +196,11 @@ pub fn load(path: &Path) -> Result<Option<NotesFile>> {
     let file: NotesFile =
         serde_json::from_str(&text).with_context(|| format!("parsing {}", path.display()))?;
     Ok(Some(file))
+}
+
+/// The notes saved for `pdf`; an error if there are none yet.
+pub fn load_for(pdf: &Path) -> Result<NotesFile> {
+    load(&sidecar_path(pdf))?.ok_or_else(|| anyhow!("no notes yet for {}", pdf.display()))
 }
 
 /// Writes `notes` atomically: temp file in the same folder, fsync, rename.
@@ -207,9 +226,7 @@ pub fn backup(path: &Path) -> Result<bool> {
     if !path.exists() {
         return Ok(false);
     }
-    let mut bak = path.as_os_str().to_os_string();
-    bak.push(".bak");
-    fs::copy(path, PathBuf::from(bak))?;
+    fs::copy(path, with_suffix(path, BACKUP_SUFFIX))?;
     Ok(true)
 }
 
@@ -243,14 +260,16 @@ pub fn find_orphans(pdf: &Path, fingerprint: &str) -> Vec<Orphan> {
             continue; // still belongs to an existing PDF
         }
         if let Ok(Some(f)) = load(&path)
-            && !fingerprint.is_empty() && f.pdf.fingerprint == fingerprint {
-                out.push(Orphan {
-                    path: path.to_string_lossy().into_owned(),
-                    file_name: name.to_string(),
-                    pdf_name: pdf_name.to_string(),
-                    notes_count: f.notes.len(),
-                });
-            }
+            && !fingerprint.is_empty()
+            && f.pdf.fingerprint == fingerprint
+        {
+            out.push(Orphan {
+                path: path.to_string_lossy().into_owned(),
+                file_name: name.to_string(),
+                pdf_name: pdf_name.to_string(),
+                notes_count: f.notes.len(),
+            });
+        }
     }
     out.sort_by(|a, b| a.file_name.cmp(&b.file_name));
     out
@@ -276,10 +295,7 @@ pub fn adopt(pdf: &Path, from: &Path) -> Result<NotesFile> {
         bail!("{} already exists", target.display());
     }
     let mut file = load(&from)?.ok_or_else(|| anyhow!("{} vanished", from.display()))?;
-    file.pdf.file_name = pdf
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
+    file.pdf.file_name = file_name(pdf);
     save_atomic(&target, &file)?;
     fs::remove_file(&from)?;
     Ok(file)
@@ -355,7 +371,10 @@ pub(crate) mod tests {
         fs::write(&pdf, "%PDF").unwrap();
         let url = url::Url::from_file_path(&pdf).unwrap();
         assert!(url.as_str().contains("My%20Book"));
-        assert_eq!(resolve_pdf(url.as_str()).unwrap(), pdf.canonicalize().unwrap());
+        assert_eq!(
+            resolve_pdf(url.as_str()).unwrap(),
+            pdf.canonicalize().unwrap()
+        );
     }
 
     #[test]

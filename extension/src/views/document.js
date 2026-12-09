@@ -2,19 +2,19 @@
 // The cursor leads (moving into a note brings its highlight into view) and the notes follow the
 // PDF as you scroll it. To focus on one tag or colour, pick it as a filter (Groups panel or a
 // #tag in a note): the other notes are dimmed.
-import { linking } from '../linking.js';
+import { hoverWith, linking } from '../linking.js';
 import { NoteEditor } from '../note_editor.js';
 import { firstAtOrAfter, isLoose, loosePosAfter, sortKey } from '../order.js';
 import { EdgeMarker } from '../ui.js';
-import { reducedMotion } from '../pdf_view.js';
 import { filter } from '../filter.js';
-import { noteColor } from '../tags.js';
+import { colorOf, noteColor } from '../tags.js';
+import { Listeners, scrollBehavior } from '../util.js';
 
 export class DocumentView {
   name = 'document';
   #blocks = new Map(); // note id → {el, editor, id}
   #seq = []; // note ids in display order
-  #off = [];
+  #listeners = new Listeners();
   #raf = 0;
 
   constructor({ pdfView, store, onKey }) {
@@ -23,21 +23,15 @@ export class DocumentView {
     this.onKey = onKey;
     this.wrap = document.getElementById('docWrap');
     this.pane = document.getElementById('docPane');
-    this.splitter = document.getElementById('splitter');
     this.marker = new EdgeMarker(this.wrap);
   }
 
-  mount(width) {
+  mount() {
     document.body.dataset.view = 'document';
     this.wrap.hidden = false;
-    this.splitter.hidden = false;
-    this.setWidth(width);
     this.pdf.setReservedRight(0);
     this.build();
-    const on = (target, type, fn, opts) => {
-      target.addEventListener(type, fn, opts);
-      this.#off.push(() => target.removeEventListener(type, fn, opts));
-    };
+    const on = (...args) => this.#listeners.on(...args);
     on(this.store, 'reset', () => this.build());
     on(this.store, 'added', (e) => this.#added(e.detail));
     on(this.store, 'removed', () => this.#arrange());
@@ -52,19 +46,13 @@ export class DocumentView {
   }
 
   unmount() {
-    for (const off of this.#off) off();
-    this.#off = [];
+    this.#listeners.clear();
     for (const { editor } of this.#blocks.values()) editor.stop();
     this.#blocks.clear();
     this.#seq = [];
     this.pane.replaceChildren();
     this.wrap.hidden = true;
-    this.splitter.hidden = true;
     this.marker.hide();
-  }
-
-  setWidth(px) {
-    this.wrap.style.width = `${px}px`;
   }
 
   build() {
@@ -151,7 +139,7 @@ export class DocumentView {
     el.dataset.id = note.id;
     if (isLoose(note)) el.classList.add('loose');
     else {
-      el.dataset.color = note.color || 'yellow';
+      el.dataset.color = colorOf(note);
       const q = document.createElement('blockquote');
       q.className = 'quote';
       q.textContent = note.anchors.map((a) => a.quote).join(' … ') || '(highlight)';
@@ -165,7 +153,6 @@ export class DocumentView {
     }
     const editor = new NoteEditor(note, {
       store: this.store,
-      placeholder: isLoose(note) ? 'Write a thought' : 'Add a note',
       onFocus: () => {
         el.classList.add('editing');
         linking.setActive(note.id, 'doc');
@@ -182,24 +169,16 @@ export class DocumentView {
     hint.hidden = true;
     hint.innerHTML = '<kbd>Shift</kbd> <kbd>Enter</kbd> new thought after this note';
     el.append(editor.el, hint);
-    el.addEventListener('mouseenter', () => linking.setHovered(note.id, 'doc'));
-    el.addEventListener('mouseleave', () => {
-      if (linking.hovered === note.id) linking.setHovered(null, 'doc');
-    });
+    hoverWith(el, note.id, 'doc');
     if (note.id === linking.active) el.classList.add('active');
-    el.classList.toggle('dim', !filter.matches(note));
-    el.hidden = filter.hides(note);
+    filter.applyTo(el, note);
     const b = { el, editor, id: note.id };
     this.#blocks.set(note.id, b);
     return b;
   }
 
   #paintFilter() {
-    for (const b of this.#blocks.values()) {
-      const note = this.store.get(b.id);
-      b.el.classList.toggle('dim', !filter.matches(note));
-      b.el.hidden = filter.hides(note);
-    }
+    for (const b of this.#blocks.values()) filter.applyTo(b.el, this.store.get(b.id));
     this.#paintDividers();
   }
 
@@ -229,14 +208,9 @@ export class DocumentView {
     const b = this.#blocks.get(id);
     if (!b) return;
     if (keys.includes('body')) b.editor.render();
-    if (keys.includes('color')) b.el.dataset.color = note.color || 'yellow';
+    if (keys.includes('color')) b.el.dataset.color = colorOf(note);
     if (filter.dependsOn(keys) || keys.includes('body')) {
-      b.el.classList.toggle('dim', !filter.matches(note));
-      const hide = filter.hides(note);
-      if (b.el.hidden !== hide) {
-        b.el.hidden = hide;
-        this.#paintDividers();
-      }
+      if (filter.applyTo(b.el, note)) this.#paintDividers();
     }
   }
 
@@ -244,7 +218,7 @@ export class DocumentView {
     const b = this.#blocks.get(id);
     if (!b) return false;
     b.editor.edit(caret);
-    b.el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    b.el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     return true;
   }
 
@@ -270,7 +244,7 @@ export class DocumentView {
     const el = id && this.#blocks.get(id)?.el;
     el?.classList.add(cls);
     if (el && cls === 'active' && source === 'keys') {
-      el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      el.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
     }
     this.#updateMarker();
   }
@@ -338,7 +312,7 @@ export class DocumentView {
       const anchorEl = prev?.classList.contains('divider') ? prev : block;
       const target = Math.max(0, anchorEl.offsetTop - 12);
       if (Math.abs(this.pane.scrollTop - target) > 4) {
-        this.pane.scrollTo({ top: target, behavior: reducedMotion() ? 'auto' : 'smooth' });
+        this.pane.scrollTo({ top: target, behavior: scrollBehavior() });
       }
     });
   }
@@ -353,11 +327,7 @@ export class DocumentView {
     if (bottom > 0 && top < this.pane.clientHeight) return this.marker.hide();
     const note = this.store.get(id);
     this.marker.show(top < 0 ? 'up' : 'down', 'note', noteColor(note) ?? '', () =>
-      el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }),
+      el.scrollIntoView({ block: 'center', behavior: scrollBehavior() }),
     );
-  }
-
-  editorFor(id) {
-    return this.#blocks.get(id)?.editor ?? null;
   }
 }

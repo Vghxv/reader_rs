@@ -64,6 +64,18 @@ class GroupFilter extends EventTarget {
     return this.hideBare && isBare(note) && note.id !== linking.active;
   }
 
+  /**
+   * Dims `el` (a note's box) if its note is outside the picked group, hides it if `hides`.
+   * @returns {boolean} whether the box was shown or hidden by this
+   */
+  applyTo(el, note) {
+    el.classList.toggle('dim', !this.matches(note));
+    const hidden = this.hides(note);
+    if (el.hidden === hidden) return false;
+    el.hidden = hidden;
+    return true;
+  }
+
   /** Does a change to these fields of a note affect whether it matches (is not dimmed)? */
   dependsOn(keys) {
     if (!this.group) return false;

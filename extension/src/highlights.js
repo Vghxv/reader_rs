@@ -2,11 +2,10 @@
 // "it's off-screen" marker for the hovered/active note.
 import { mergeLineRects, toFractions, hitRect } from './geometry.js';
 import { linking } from './linking.js';
-import { isLoose } from './order.js';
 import { EdgeMarker } from './ui.js';
 import { filter } from './filter.js';
-
-export { COLORS } from './tags.js';
+import { colorOf, noteColor } from './tags.js';
+import { collapseWs } from './util.js';
 
 export class Highlights {
   #byPage = new Map(); // page → [{id, rect, color}]
@@ -45,7 +44,7 @@ export class Highlights {
       for (const a of n.anchors ?? []) {
         const list = this.#byPage.get(a.page) ?? [];
         const dim = !filter.matches(n);
-        for (const rect of a.rects) list.push({ id: n.id, rect, color: n.color || 'yellow', dim });
+        for (const rect of a.rects) list.push({ id: n.id, rect, color: colorOf(n), dim });
         this.#byPage.set(a.page, list);
       }
     }
@@ -145,7 +144,7 @@ export class Highlights {
     const ext = note && this.pdf.noteExtent(note);
     if (!ext || this.pdf.isVisible(ext.y0, ext.y1, 0)) return this.marker.hide();
     const up = ext.y1 < this.pdf.container.scrollTop;
-    this.marker.show(up ? 'up' : 'down', `p. ${ext.page}`, isLoose(note) ? '' : note.color || 'yellow', () =>
+    this.marker.show(up ? 'up' : 'down', `p. ${ext.page}`, noteColor(note) ?? '', () =>
       this.pdf.scrollToNote(note, { ifNeeded: false }),
     );
   }
@@ -231,7 +230,7 @@ function joinPieces(pieces) {
     out += text;
     prevSpan = span;
   }
-  return out.replace(/\s+/g, ' ').trim();
+  return collapseWs(out);
 }
 
 function around(layer, r, side) {

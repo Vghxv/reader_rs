@@ -1,5 +1,8 @@
 // Bookmarks: the PDF's own outline as a tree. Clicking an entry jumps there; the entry for the
 // section you're reading is marked as you scroll.
+import { destPage, destPoint, explicitDest } from './pdf_dest.js';
+import { clamp } from './util.js';
+
 export class Outline {
   #entries = []; // [{row, li, pos: {page, y} | null}] in outline order
   #current = null;
@@ -128,19 +131,13 @@ function setOpen(li, open) {
 
 /** Page and height (fraction from the top) an outline destination points at. */
 async function resolve(doc, dest, pages) {
-  let d = dest;
-  if (typeof d === 'string') d = await doc.getDestination(d);
-  if (!Array.isArray(d)) return null;
-  const ref = d[0];
-  let index = null;
-  if (ref && typeof ref === 'object') index = await doc.getPageIndex(ref);
-  else if (Number.isInteger(ref)) index = ref;
-  if (index == null) return null;
-  const page = index + 1;
-  const kind = d[1]?.name;
-  const top = kind === 'XYZ' ? d[3] : kind === 'FitH' || kind === 'FitBH' ? d[2] : kind === 'FitR' ? d[5] : null;
-  if (typeof top !== 'number') return { page, y: 0 };
+  const d = await explicitDest(doc, dest);
+  if (!d) return null;
+  const page = await destPage(doc, d);
+  if (page == null) return null;
+  const top = destPoint(d).y;
+  if (top === null) return { page, y: 0 };
   if (!pages.has(page)) pages.set(page, doc.getPage(page));
   const [, y0, , y1] = (await pages.get(page)).view;
-  return { page, y: Math.min(1, Math.max(0, (y1 - top) / (y1 - y0 || 1))) };
+  return { page, y: clamp((y1 - top) / (y1 - y0 || 1), 0, 1) };
 }

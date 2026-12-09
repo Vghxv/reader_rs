@@ -2,6 +2,8 @@
 // theme's normal opacity (localStorage 'hlStrength', applied before first paint by
 // theme_boot.js), so one setting suits both light and dark pages. The slider shows the actual
 // opacity for the current theme.
+import { clamp } from './util.js';
+
 const KEY = 'hlStrength';
 const MIN = 5; // %
 const MAX = 100; // %
@@ -75,7 +77,7 @@ export function opacityControl() {
         if (!steps) return;
         acc -= steps * 100;
       }
-      const pct = Math.min(MAX, Math.max(MIN, Number(input.value) - steps * 2));
+      const pct = clamp(Number(input.value) - steps * 2, MIN, MAX);
       if (pct !== Number(input.value)) setPct(pct);
     },
     { passive: false },

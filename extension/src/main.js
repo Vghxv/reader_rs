@@ -1,19 +1,29 @@
-// Viewer entry point: loads the PDF and its notes, wires the views, toolbar and keys.
+// Viewer entry point: opens the PDF and its notes, then wires the views, toolbar, panel docks
+// and keyboard together. The pieces themselves live in their own modules.
 import { Host } from './host.js';
 import { Store } from './store.js';
 import { PdfView } from './pdf_view.js';
-import { Highlights, COLORS } from './highlights.js';
+import { Highlights } from './highlights.js';
 import { linking } from './linking.js';
 import { firstAtOrAfter, compareKeys, sortKey } from './order.js';
 import { MarginView } from './views/margin.js';
 import { DocumentView } from './views/document.js';
 import { showBanner, hideBanner, toast } from './ui.js';
 import { filter } from './filter.js';
-import { groupLabel } from './tags.js';
-import { Sidebar } from './sidebar.js';
+import { COLORS, groupLabel } from './tags.js';
+import { Docks } from './docks.js';
 import { Outline } from './outline.js';
 import { GroupsPanel } from './groups_panel.js';
 import { AiPanel } from './ai_panel.js';
+import { RsvpPlayer } from './rsvp.js';
+import { initTheme, toggleTheme } from './theme.js';
+import { PageNav } from './page_nav.js';
+import { SelectionBar, selectedText } from './selection_bar.js';
+import { installShortcuts, ZOOM_STEP } from './shortcuts.js';
+import { DEFAULT_PREFS, loadPrefs, savePrefs, ReadingPosition } from './session.js';
+import { loadPdfBytes } from './loader.js';
+import { rememberRecent } from './shared.js';
+import { clamp } from './util.js';
 
 const $ = (id) => document.getElementById(id);
 const STATUS_TEXT = {
@@ -23,35 +33,29 @@ const STATUS_TEXT = {
   offline: 'Not saved: helper unavailable',
   conflict: 'Not saved: file changed elsewhere',
 };
-const DEFAULT_PREFS = {
-  view: 'margin',
-  docWidth: 520,
-  notesHidden: false,
-  color: 'yellow',
-  side: { open: false, tab: 'bookmarks' },
-  sideWidths: {},
-};
+const WHEEL_ZOOM_STEP = 1.1;
 
-const params = new URLSearchParams(location.search);
-const fileUrl = params.get('file');
+const fileUrl = new URLSearchParams(location.search).get('file');
 
 const host = new Host();
 const store = new Store(host);
 filter.useStore(store);
 const pdfView = new PdfView($('viewerContainer'), $('viewer'));
 const highlights = new Highlights(pdfView, store);
-let prefs = { ...DEFAULT_PREFS };
-let pageLabels = null;
-let sidebar = null;
-let outline = null;
-let groupsPanel = null;
-let ai = null;
-
+const pageNav = new PageNav(pdfView, { form: $('pageNav'), input: $('pageInput'), total: $('pageTotal') });
+const position = new ReadingPosition(pdfView, fileUrl);
 const views = {
   margin: new MarginView({ pdfView, store, onKey: editorKeys }),
   document: new DocumentView({ pdfView, store, onKey: editorKeys }),
 };
-let view = null;
+let prefs = { ...DEFAULT_PREFS };
+let view = null; // the mounted notes view, or null while notes are hidden
+let selBar = null;
+let docks = null;
+let outline = null;
+let ai = null;
+let rsvp = null;
+let myTabId = null;
 
 // ---------------------------------------------------------------- startup
 main().catch((e) => {
@@ -60,17 +64,18 @@ main().catch((e) => {
 });
 
 async function main() {
-  prefs = { ...DEFAULT_PREFS, ...(await chrome.storage.local.get('prefs')).prefs };
-  wireTheme();
+  prefs = await loadPrefs();
+  initTheme($('themeBtn'));
   if (!fileUrl) {
     $('landing').hidden = false;
     $('main').hidden = true;
     return;
   }
-  const name = decodeURIComponent(new URL(fileUrl).pathname.split('/').pop());
+  const path = decodeURIComponent(new URL(fileUrl).pathname);
+  const name = path.split('/').pop();
   document.title = name;
   $('docTitle').textContent = name;
-  $('docTitle').title = decodeURIComponent(new URL(fileUrl).pathname);
+  $('docTitle').title = path;
 
   const hostOk = host
     .call('hello')
@@ -85,10 +90,8 @@ async function main() {
       return false;
     });
 
-  const data = await loadBytes(fileUrl, hostOk);
-  await pdfView.open(data);
-  pageLabels = await readPageLabels();
-  paintPage(1);
+  await pdfView.open(await loadPdfBytes(fileUrl, host, hostOk));
+  await pageNav.load();
 
   let loaded = null;
   if (await hostOk) {
@@ -104,41 +107,16 @@ async function main() {
     loaded,
   });
   await checkLoaded(loaded);
-  await restorePosition();
+  await position.restore();
+  wireDocks();
   applyView();
   wireUi();
-  wireSidebar();
-  remember(name);
+  rememberRecent(fileUrl, name);
 }
 
-async function loadBytes(url, hostOk) {
-  try {
-    return await xhrBytes(url);
-  } catch (xhrErr) {
-    if (!(await chrome.extension.isAllowedFileSchemeAccess())) {
-      showBanner(
-        'fileaccess',
-        'Turn on "Allow access to file URLs" for PDF Notes in brave://extensions so local PDFs open directly.',
-        [],
-        'warn',
-      );
-    }
-    if (!(await hostOk)) throw xhrErr;
-    const r = await host.call('read_pdf', { pdf: url });
-    return Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0));
-  }
-}
-
-function xhrBytes(url) {
-  return new Promise((resolve, reject) => {
-    const x = new XMLHttpRequest();
-    x.open('GET', url);
-    x.responseType = 'arraybuffer';
-    x.onload = () =>
-      x.response?.byteLength ? resolve(new Uint8Array(x.response)) : reject(new Error('empty response'));
-    x.onerror = () => reject(new Error('could not read the file'));
-    x.send();
-  });
+/** Replaces the notes in memory with what `load_notes` / `adopt_notes` returned. */
+function reloadFrom(loaded) {
+  store.init({ pdfUrl: fileUrl, pdfInfo: store.doc.pdf, loaded });
 }
 
 /** Banners for: renamed PDF (orphaned notes), changed PDF, unsaved leftovers. */
@@ -153,8 +131,7 @@ async function checkLoaded(loaded) {
           label: 'Use those notes',
           primary: true,
           run: async () => {
-            const r = await host.call('adopt_notes', { pdf: fileUrl, from: o.path });
-            store.init({ pdfUrl: fileUrl, pdfInfo: store.doc.pdf, loaded: r });
+            reloadFrom(await host.call('adopt_notes', { pdf: fileUrl, from: o.path }));
             toast(`Moved notes to ${store.doc.pdf.file_name}.notes.json`);
           },
         },
@@ -189,55 +166,63 @@ async function checkLoaded(loaded) {
 }
 
 // ---------------------------------------------------------------- views
+// Document view is on while its tab is showing in a dock; otherwise the notes are in the margin.
+function currentView() {
+  return docks.isOpen('document') ? 'document' : 'margin';
+}
+
 function applyView() {
-  view?.unmount();
-  view = null;
+  const name = currentView();
   document.body.dataset.notesHidden = String(prefs.notesHidden);
-  for (const b of $('viewToggle').querySelectorAll('button')) {
-    b.setAttribute('aria-pressed', String(b.dataset.view === prefs.view));
-  }
-  if (prefs.notesHidden) {
-    document.body.dataset.view = prefs.view;
+  const want = prefs.notesHidden ? null : views[name];
+  if (want === view) return;
+  const active = document.activeElement;
+  if (active?.tagName === 'TEXTAREA' && active.closest('#docPane, #notesColumn')) active.blur();
+  view?.unmount();
+  view = want;
+  if (!view) {
+    document.body.dataset.view = name;
     pdfView.setReservedRight(0);
     return;
   }
-  view = views[prefs.view] ?? views.margin;
-  view.mount(clampDocWidth(prefs.docWidth));
+  view.mount();
   highlights.updateMarker();
+  if (linking.active) linking.setActive(linking.active, 'keys');
+}
+
+/** True if `name`'s notes are on screen (not just the view picked while notes are hidden). */
+function showing(name) {
+  return !prefs.notesHidden && currentView() === name;
 }
 
 function setView(name) {
-  if (prefs.view === name && !prefs.notesHidden) return;
+  if (currentView() === name && !prefs.notesHidden) return;
   const active = document.activeElement;
   if (active?.tagName === 'TEXTAREA') active.blur();
-  prefs.view = name;
-  prefs.notesHidden = false;
-  savePrefs();
+  if (prefs.notesHidden) {
+    prefs.notesHidden = false;
+    savePrefs(prefs);
+    docks.setSuppressed('document', false);
+  }
+  if (name === 'document') docks.show('document');
+  else docks.hide('document');
   applyView();
-  if (linking.active) linking.setActive(linking.active, 'keys');
 }
 
 function toggleNotes() {
   prefs.notesHidden = !prefs.notesHidden;
-  savePrefs();
+  savePrefs(prefs);
+  docks.setSuppressed('document', prefs.notesHidden);
   applyView();
 }
 
-function clampDocWidth(w) {
-  const max = Math.max(300, $('main').clientWidth - (sidebar?.width ?? 0) - 360);
-  return Math.min(max, Math.max(300, w));
-}
-
-function savePrefs() {
-  chrome.storage.local.set({ prefs });
-}
-
 // ---------------------------------------------------------------- notes actions
+/** Highlights the selected text (and opens a note on it if `edit`). False if nothing is selected. */
 function createFromSelection(edit) {
   const cap = highlights.captureSelection();
   if (!cap) return false;
   getSelection().removeAllRanges();
-  hideSelBar();
+  selBar.hide();
   if (prefs.notesHidden) toggleNotes();
   const note = store.add({ color: prefs.color, anchors: cap.anchors }, { edit });
   linking.setActive(note.id, 'keys');
@@ -258,7 +243,7 @@ function deleteNote(id) {
 }
 
 /** Undo (dir -1) or redo (dir 1) the last change to the notes. */
-function history(dir) {
+function undoRedo(dir) {
   const r = dir < 0 ? store.undo() : store.redo();
   if (!r) return toast(dir < 0 ? 'Nothing to undo' : 'Nothing to redo');
   if (linking.active && !store.get(linking.active)) linking.setActive(null, 'keys');
@@ -271,10 +256,19 @@ function history(dir) {
   toast(`${dir < 0 ? 'Undone' : 'Redone'}: ${r.label}`);
 }
 
+/** Colour for new highlights. */
 function setColor(color) {
   prefs.color = color;
-  savePrefs();
+  savePrefs(prefs);
   paintColorDots();
+}
+
+/** 1–4: colour of the selection to come, or recolour the active note. */
+function pickColor(color) {
+  const sel = getSelection();
+  if (sel && !sel.isCollapsed) setColor(color);
+  else if (linking.active) store.update(linking.active, { color });
+  else setColor(color);
 }
 
 /** Notes J/K move through: all of them, or only the picked group's. */
@@ -292,8 +286,7 @@ function jump(dir) {
     if (dir < 0) i -= 1;
     else if (i < notes.length && compareKeys(sortKey(notes[i]), top) < 0) i += 1;
   } else i += dir;
-  i = Math.max(0, Math.min(notes.length - 1, i));
-  const n = notes[i];
+  const n = notes[clamp(i, 0, notes.length - 1)];
   linking.setActive(n.id, 'keys');
   pdfView.scrollToNote(n, { ifNeeded: false });
 }
@@ -307,48 +300,50 @@ function editorKeys(e, ed) {
   }
 }
 
+// ---------------------------------------------------------------- speed reading
+/** R: speed-read the selected text, or the page you're on when nothing is selected. */
+function startRsvp() {
+  const text = highlights.captureSelection()?.quote || selectedText();
+  if (!text) return readPage(pdfView.currentPage, false);
+  getSelection().removeAllRanges();
+  selBar.hide();
+  rsvp.open({ text, label: 'Selection' });
+}
+
+/** Speed-reads page n; `follow` also scrolls the PDF there (J/K while reading). */
+async function readPage(n, follow) {
+  if (n < 1) return toast('This is the first page');
+  if (n > pdfView.pageCount) return toast('This is the last page');
+  let text = '';
+  try {
+    text = await pdfView.pageText(n);
+  } catch (e) {
+    console.warn('cannot read page text', n, e);
+  }
+  if (!rsvp.open({ text, label: `Page ${n}`, page: n })) return toast(`No text on page ${n}`);
+  if (follow) pdfView.scrollToPos(n, 0, 0);
+}
+
+/** Esc outside a note: close the topmost thing, one per press. */
+function escape() {
+  if (!$('help').hidden) return toggleHelp(false);
+  if (selBar.shown) return selBar.hide();
+  if (linking.active) return linking.setActive(null, 'keys');
+  if (filter.group) return filter.clear();
+}
+
 // ---------------------------------------------------------------- UI wiring
 function wireUi() {
-  const paintStatus = (s) => {
-    $('saveStatus').textContent = STATUS_TEXT[s] ?? '';
-    $('saveStatus').dataset.status = s;
-  };
-  paintStatus(store.status);
-  store.addEventListener('status', (e) => paintStatus(e.detail.status));
-  store.addEventListener('conflict', () =>
-    showBanner(
-      'conflict',
-      'These notes were changed in another tab or program. Autosave is paused so nothing gets overwritten.',
-      [
-        {
-          label: 'Load the saved version',
-          run: async () => {
-            const r = await host.call('load_notes', { pdf: fileUrl });
-            store.init({ pdfUrl: fileUrl, pdfInfo: store.doc.pdf, loaded: r });
-          },
-        },
-        { label: 'Keep mine and overwrite', primary: true, run: () => store.forceSave() },
-      ],
-      'warn',
-    ),
-  );
-  store.addEventListener('save-error', () => {
-    if (!host.connected) showBanner('host', 'The notes helper stopped. Changes are kept in the browser and will be saved when it is back.', [], 'warn');
-  });
-  store.addEventListener('status', (e) => {
-    if (e.detail.status === 'saved') hideBanner('host');
-  });
+  wireSaveStatus();
 
-  for (const b of $('viewToggle').querySelectorAll('button')) b.addEventListener('click', () => setView(b.dataset.view));
-  $('zoomIn').addEventListener('click', () => pdfView.zoomBy(1.15));
-  $('zoomOut').addEventListener('click', () => pdfView.zoomBy(1 / 1.15));
+  $('zoomIn').addEventListener('click', () => pdfView.zoomBy(ZOOM_STEP));
+  $('zoomOut').addEventListener('click', () => pdfView.zoomBy(1 / ZOOM_STEP));
   $('zoomLabel').addEventListener('click', () => pdfView.fit());
   pdfView.addEventListener('zoom', () => {
     $('zoomLabel').textContent = pdfView.zoom === 'fit' ? 'Fit' : `${Math.round(pdfView.scale * 100)}%`;
-    savePosition();
+    position.save();
   });
-  pdfView.eventBus.on('pagechanging', (e) => paintPage(e.pageNumber));
-  wirePageNav();
+  pageNav.wire();
   $('filterClear').addEventListener('click', () => filter.clear());
   filter.addEventListener('change', paintFilter);
   store.addEventListener('meta', paintFilter);
@@ -365,162 +360,92 @@ function wireUi() {
     (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      pdfView.zoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1);
+      pdfView.zoomBy(e.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP);
     },
     { passive: false },
   );
-  pdfView.container.addEventListener('scroll', savePosition, { passive: true });
+  pdfView.container.addEventListener('scroll', () => position.save(), { passive: true });
 
-  wireSelectionBar();
-  wireSplitter();
-  document.addEventListener('keydown', onKey);
-  document.addEventListener('keydown', onRedoKey, true);
-  addEventListener('resize', () => views.document.setWidth(clampDocWidth(prefs.docWidth)));
+  selBar = new SelectionBar($('selBar'), pdfView, {
+    note: () => createFromSelection(true),
+    highlight: () => createFromSelection(false),
+    ask: askAi,
+    color: setColor,
+    read: startRsvp,
+  });
+  paintColorDots();
+  rsvp = new RsvpPlayer($('rsvp'), {
+    wpm: prefs.rsvpWpm,
+    onWpm: (wpm) => {
+      prefs.rsvpWpm = wpm;
+      savePrefs(prefs);
+    },
+    onPage: (n) => readPage(n, true),
+  });
+  installShortcuts({
+    zoomBy: (f) => pdfView.zoomBy(f),
+    fit: () => pdfView.fit(),
+    history: undoRedo,
+    editEdge: (which) => view === views.document && (views.document.editEdge(which), true),
+    escape,
+    toggleHelp: () => toggleHelp(),
+    note: () => createFromSelection(true),
+    highlight: () => createFromSelection(false),
+    color: (i) => pickColor(COLORS[i]),
+    ask: () => askAi(selectedText()),
+    togglePanel: (panel) => docks.toggle(panel),
+    focusPage: () => pageNav.focus(),
+    toggleTheme,
+    deleteActive: () => !!linking.active && (deleteNote(linking.active), true),
+    toggleDocument: () => setView(showing('document') ? 'margin' : 'document'),
+    toggleMargin: () => (showing('margin') ? toggleNotes() : setView('margin')),
+    toggleNotes,
+    jump,
+    editActive: () => !!linking.active && (linking.requestEdit(linking.active), true),
+    rsvp: startRsvp,
+  });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && store.flush());
   addEventListener('pagehide', () => store.flush());
 }
 
-function onKey(e) {
-  const t = e.target;
-  if (t.closest?.('textarea, input, [contenteditable="true"]')) return;
-  const ctrl = e.ctrlKey || e.metaKey;
-
-  if (ctrl && (e.key === '=' || e.key === '+')) return stop(e, pdfView.zoomBy(1.15));
-  if (ctrl && e.key === '-') return stop(e, pdfView.zoomBy(1 / 1.15));
-  if (ctrl && e.key === '0') return stop(e, pdfView.fit());
-  if (ctrl && e.key.toLowerCase() === 'z') return stop(e, history(e.shiftKey ? 1 : -1));
-  if (ctrl && e.key.toLowerCase() === 'y') return stop(e, history(1));
-  if (ctrl && !e.shiftKey && (e.key === 'Home' || e.key === 'End') && view === views.document) {
-    return stop(e, views.document.editEdge(e.key === 'Home' ? 'first' : 'last'));
-  }
-  if (ctrl || e.altKey) return;
-
-  const k = e.key;
-  if (k === 'Escape') {
-    if (!$('help').hidden) return toggleHelp(false);
-    if (!$('selBar').hidden) return hideSelBar();
-    if (linking.active) return linking.setActive(null, 'keys');
-    if (filter.group) return filter.clear();
-    return;
-  }
-  if (k === '?') return stop(e, toggleHelp());
-  if (k === 'n' || k === 'N') return createFromSelection(true) && e.preventDefault();
-  if (k === 'h' || k === 'H') return createFromSelection(false) && e.preventDefault();
-  if (k >= '1' && k <= '4') {
-    const color = COLORS[Number(k) - 1];
-    const sel = getSelection();
-    if (sel && !sel.isCollapsed) setColor(color);
-    else if (linking.active) store.update(linking.active, { color });
-    else setColor(color);
-    return;
-  }
-  if (k === 'a' || k === 'A') return stop(e, askAi(selectedText()));
-  if (k === 'b' || k === 'B') return stop(e, sidebar.toggle('bookmarks'));
-  if (k === 'g' || k === 'G') return stop(e, sidebar.toggle('groups'));
-  if (k === 'p' || k === 'P') return stop(e, $('pageInput').focus());
-  if (k === 't' || k === 'T') return toggleTheme();
-  if (k === 'u' || k === 'U') return history(-1);
-  if ((k === 'd' || k === 'D') && linking.active) return stop(e, deleteNote(linking.active));
-  if (k === 'v' || k === 'V') return setView(prefs.view === 'margin' ? 'document' : 'margin');
-  if (k === '\\') return toggleNotes();
-  if (k === 'j' || k === 'J') return jump(1);
-  if (k === 'k' || k === 'K') return jump(-1);
-  if (k === 'Enter' && linking.active) return stop(e, linking.requestEdit(linking.active));
-  if ((k === 'Delete' || k === 'Backspace') && linking.active) return stop(e, deleteNote(linking.active));
-}
-
-function stop(e) {
-  e.preventDefault();
-}
-
-/** Ctrl+R is redo here (not reload): in a note it redoes typing, elsewhere a note change. */
-function onRedoKey(e) {
-  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'r') return;
-  e.preventDefault();
-  e.stopPropagation();
-  if (e.target.closest?.('textarea, input')) document.execCommand('redo');
-  else history(1);
-}
-
-// ---------------------------------------------------------------- selection bar
-function wireSelectionBar() {
-  const bar = $('selBar');
-  bar.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection
-  bar.querySelector('[data-act=note]').addEventListener('click', () => createFromSelection(true));
-  bar.querySelector('[data-act=highlight]').addEventListener('click', () => createFromSelection(false));
-  bar.querySelector('[data-act=ask]').addEventListener('click', () => {
-    const text = selectedText();
-    hideSelBar();
-    askAi(text);
+function wireSaveStatus() {
+  const paintStatus = (s) => {
+    $('saveStatus').textContent = STATUS_TEXT[s] ?? '';
+    $('saveStatus').dataset.status = s;
+  };
+  paintStatus(store.status);
+  store.addEventListener('status', (e) => {
+    paintStatus(e.detail.status);
+    if (e.detail.status === 'saved') hideBanner('host');
   });
-  for (const dot of bar.querySelectorAll('[data-color]')) dot.addEventListener('click', () => setColor(dot.dataset.color));
-  paintColorDots();
-
-  const maybeShow = () =>
-    setTimeout(() => {
-      const sel = getSelection();
-      if (!sel || sel.isCollapsed || !sel.rangeCount) return hideSelBar();
-      const range = sel.getRangeAt(0);
-      if (!pdfView.viewerEl.contains(range.commonAncestorContainer)) return hideSelBar();
-      const rects = [...range.getClientRects()].filter((r) => r.width > 1);
-      const last = rects.at(-1);
-      if (!last) return hideSelBar();
-      bar.hidden = false;
-      const w = bar.offsetWidth;
-      const x = Math.min(innerWidth - w - 8, Math.max(8, last.right - w / 2));
-      const below = last.bottom + 8 + bar.offsetHeight < innerHeight;
-      bar.style.left = `${x}px`;
-      bar.style.top = `${below ? last.bottom + 8 : last.top - bar.offsetHeight - 8}px`;
-    }, 0);
-  pdfView.viewerEl.addEventListener('mouseup', maybeShow);
-  document.addEventListener('keyup', (e) => e.shiftKey && maybeShow());
-  document.addEventListener('selectionchange', () => {
-    if (getSelection()?.isCollapsed) hideSelBar();
+  store.addEventListener('conflict', () =>
+    showBanner(
+      'conflict',
+      'These notes were changed in another tab or program. Autosave is paused so nothing gets overwritten.',
+      [
+        { label: 'Load the saved version', run: async () => reloadFrom(await host.call('load_notes', { pdf: fileUrl })) },
+        { label: 'Keep mine and overwrite', primary: true, run: () => store.forceSave() },
+      ],
+      'warn',
+    ),
+  );
+  store.addEventListener('save-error', () => {
+    if (!host.connected) showBanner('host', 'The notes helper stopped. Changes are kept in the browser and will be saved when it is back.', [], 'warn');
   });
-  pdfView.container.addEventListener('scroll', hideSelBar, { passive: true });
-}
-
-function hideSelBar() {
-  $('selBar').hidden = true;
 }
 
 function paintColorDots() {
-  const names = store.colorNames;
-  for (const dot of $('selBar').querySelectorAll('[data-color]')) {
-    const c = dot.dataset.color;
-    dot.setAttribute('aria-pressed', String(c === prefs.color));
-    const label = `${groupLabel({ kind: 'color', key: c }, names)} (${COLORS.indexOf(c) + 1})`;
-    dot.title = label;
-    dot.setAttribute('aria-label', label);
-  }
+  selBar?.paintColors(prefs.color, store.colorNames);
 }
 
-// ---------------------------------------------------------------- splitter
-function wireSplitter() {
-  const sp = $('splitter');
-  let dragging = false;
-  sp.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    sp.setPointerCapture(e.pointerId);
-    document.body.classList.add('resizing');
-  });
-  sp.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const right = $('main').getBoundingClientRect().right;
-    prefs.docWidth = clampDocWidth(right - e.clientX);
-    views.document.setWidth(prefs.docWidth);
-  });
-  sp.addEventListener('pointerup', () => {
-    dragging = false;
-    document.body.classList.remove('resizing');
-    savePrefs();
-  });
-  sp.addEventListener('keydown', (e) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-    prefs.docWidth = clampDocWidth(prefs.docWidth + (e.key === 'ArrowLeft' ? 24 : -24));
-    views.document.setWidth(prefs.docWidth);
-    savePrefs();
-  });
+function paintFilter() {
+  const g = filter.group;
+  $('filterChip').hidden = !g;
+  if (!g) return;
+  $('filterName').textContent = groupLabel(g, store.colorNames);
+  const dot = $('filterChip').querySelector('.dot');
+  dot.className = g.kind === 'color' ? `dot c-${g.key}` : 'dot';
+  dot.hidden = g.kind !== 'color';
 }
 
 // ---------------------------------------------------------------- export, help
@@ -541,160 +466,42 @@ function toggleHelp(force) {
   h.hidden = force === undefined ? !h.hidden : !force;
 }
 
-// ---------------------------------------------------------------- recent files, position
-async function remember(name) {
-  const { recent = [] } = await chrome.storage.local.get('recent');
-  const next = [{ url: fileUrl, name, at: Date.now() }, ...recent.filter((r) => r.url !== fileUrl)].slice(0, 20);
-  await chrome.storage.local.set({ recent: next });
-}
-
-let posTimer = 0;
-function savePosition() {
-  clearTimeout(posTimer);
-  posTimer = setTimeout(() => {
-    const [page, y] = pdfView.visibleTopPos(0);
-    chrome.storage.local.set({ [`pos:${fileUrl}`]: { page, y, zoom: pdfView.zoom } });
-  }, 400);
-}
-
-async function restorePosition() {
-  const key = `pos:${fileUrl}`;
-  const pos = (await chrome.storage.local.get(key))[key];
-  if (!pos) return;
-  pdfView.setZoom(pos.zoom);
-  pdfView.scrollToPos(pos.page, pos.y, 0);
-}
-
-// ---------------------------------------------------------------- page box
-async function readPageLabels() {
-  try {
-    const labels = await pdfView.doc.getPageLabels();
-    if (labels?.some((l, i) => l !== String(i + 1))) return labels;
-  } catch {}
-  return null;
-}
-
-function paintPage(n) {
-  const input = $('pageInput');
-  const total = pdfView.pageCount;
-  const label = pageLabels?.[n - 1];
-  if (document.activeElement !== input) input.value = label || String(n);
-  input.dataset.page = String(n);
-  input.style.width = `${Math.max(2, String(label || total).length) + 1.5}ch`;
-  $('pageTotal').textContent = label && label !== String(n) ? `(${n} of ${total})` : `of ${total}`;
-}
-
-/** Page number for what was typed: a page label ("iv", "A-3") or a plain number. */
-function parsePage(text) {
-  const t = text.trim();
-  if (!t) return null;
-  if (pageLabels) {
-    const i = pageLabels.findIndex((l) => l.toLowerCase() === t.toLowerCase());
-    if (i >= 0) return i + 1;
-  }
-  const n = Number(t);
-  return Number.isInteger(n) ? Math.min(pdfView.pageCount, Math.max(1, n)) : null;
-}
-
-function wirePageNav() {
-  const input = $('pageInput');
-  const reset = () => paintPage(Number(input.dataset.page) || 1);
-  $('pageNav').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const n = parsePage(input.value);
-    if (!n) {
-      toast(`No page "${input.value.trim()}"`);
-      input.select();
-      return;
-    }
-    pdfView.scrollToPos(n, 0, 0);
-    input.blur();
-    paintPage(n);
+// ---------------------------------------------------------------- docks: bookmarks, groups, AI
+function wireDocks() {
+  docks = new Docks({
+    state: prefs.docks,
+    widths: prefs.panelWidths,
+    height: prefs.bottomHeight,
+    button: $('sideBtn'),
   });
-  input.addEventListener('focus', () => input.select());
-  input.addEventListener('blur', reset);
-  input.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      input.blur();
-    }
-  });
-}
-
-// ---------------------------------------------------------------- sidebar, groups, AI
-let myTabId = null;
-
-function wireSidebar() {
-  sidebar = new Sidebar(prefs.sideWidths);
-  outline = new Outline($('panel-bookmarks'), pdfView, () => sidebar.open && sidebar.tab === 'bookmarks');
+  docks.setSuppressed('document', prefs.notesHidden);
+  // Google AI isn't reopened on load: it would go online without being asked.
+  docks.hide('ai');
+  outline = new Outline($('panel-bookmarks'), pdfView, () => docks.isVisible('bookmarks'));
   outline.load();
-  groupsPanel = new GroupsPanel($('panel-groups'), store);
-  groupsPanel.render();
+  new GroupsPanel($('panel-groups'), store).render();
   store.addEventListener('meta', paintColorDots);
   store.addEventListener('reset', paintColorDots);
   paintColorDots();
-  ai = new AiPanel($('panel-ai'), { onShow: () => sidebar.show('ai') });
-  sidebar.addEventListener('change', (e) => {
-    prefs.side = { open: e.detail.open, tab: e.detail.tab };
-    savePrefs();
-    views.document.setWidth(clampDocWidth(prefs.docWidth));
-    if (e.detail.open && e.detail.tab === 'bookmarks') outline.update();
+  ai = new AiPanel($('panel-ai'), { onShow: () => docks.show('ai') });
+  docks.addEventListener('change', (e) => {
+    prefs.docks = e.detail.state;
+    savePrefs(prefs);
+    applyView();
+    if (e.detail.shown.has('bookmarks')) outline.update();
   });
-  sidebar.addEventListener('resize', (e) => {
-    prefs.sideWidths = e.detail.widths;
-    savePrefs();
+  docks.addEventListener('resize', (e) => {
+    prefs.panelWidths = e.detail.widths;
+    prefs.bottomHeight = e.detail.height;
+    savePrefs(prefs);
   });
-  // Google AI isn't reopened on load: it would go online without being asked.
-  if (prefs.side.open && prefs.side.tab !== 'ai') sidebar.show(prefs.side.tab);
-}
-
-function selectedText() {
-  const sel = getSelection();
-  return sel && !sel.isCollapsed ? sel.toString().replace(/\s+/g, ' ').trim() : '';
 }
 
 function askAi(text) {
   if (!ai) return;
   if (text) ai.ask(text);
   else {
-    sidebar.show('ai');
+    docks.show('ai');
     ai.focus();
   }
-}
-
-function paintFilter() {
-  const g = filter.group;
-  $('filterChip').hidden = !g;
-  if (!g) return;
-  $('filterName').textContent = groupLabel(g, store.colorNames);
-  const dot = $('filterChip').querySelector('.dot');
-  dot.className = g.kind === 'color' ? `dot c-${g.key}` : 'dot';
-  dot.hidden = g.kind !== 'color';
-}
-
-// ---------------------------------------------------------------- theme
-function wireTheme() {
-  const btn = $('themeBtn');
-  const paint = () => {
-    const dark = document.documentElement.dataset.theme === 'dark';
-    btn.setAttribute('aria-pressed', String(dark));
-    btn.title = dark ? 'Light pages (T)' : 'Dark pages (T)';
-  };
-  btn.addEventListener('click', toggleTheme);
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
-    if (!localStorage.getItem('theme')) setTheme(e.matches ? 'dark' : 'light', false);
-  });
-  addEventListener('storage', (e) => e.key === 'theme' && e.newValue && setTheme(e.newValue, false));
-  wireTheme.paint = paint;
-  paint();
-}
-
-function setTheme(theme, remember = true) {
-  document.documentElement.dataset.theme = theme;
-  if (remember) localStorage.setItem('theme', theme);
-  wireTheme.paint?.();
-}
-
-function toggleTheme() {
-  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 }

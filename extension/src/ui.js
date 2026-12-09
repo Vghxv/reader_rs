@@ -1,4 +1,4 @@
-// Small UI pieces: banners and edge markers.
+// Small UI pieces: banners, edge markers, the toast, and draggable splitters.
 
 const banners = new Map();
 
@@ -68,10 +68,48 @@ export class EdgeMarker {
   }
 }
 
+const TOAST_MS = 2200;
+let toastTimer = 0;
+
 export function toast(text) {
   const el = document.getElementById('toast');
   el.textContent = text;
   el.hidden = false;
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => (el.hidden = true), 2200);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), TOAST_MS);
+}
+
+const SPLITTER_STEP = 24; // px per arrow key press
+
+/**
+ * Makes a splitter draggable with the pointer and movable with the arrow keys. With axis 'x'
+ * (a vertical bar) it moves sideways with ←/→; with 'y' (a horizontal bar) up and down with ↑/↓.
+ * @param {HTMLElement} el
+ * @param {{axis?: 'x'|'y', drag: (pos: number) => void, step: (px: number) => void, done: () => void}} on
+ *   drag: pointer moved to clientX (or clientY); step: arrow key, +px is rightwards (or down);
+ *   done: a resize finished
+ */
+export function wireSplitter(el, { axis = 'x', drag, step, done }) {
+  const [back, fwd] = axis === 'y' ? ['ArrowUp', 'ArrowDown'] : ['ArrowLeft', 'ArrowRight'];
+  const cls = axis === 'y' ? 'resizing-y' : 'resizing';
+  let dragging = false;
+  el.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    el.setPointerCapture(e.pointerId);
+    document.body.classList.add(cls);
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (dragging) drag(axis === 'y' ? e.clientY : e.clientX);
+  });
+  el.addEventListener('pointerup', () => {
+    dragging = false;
+    document.body.classList.remove(cls);
+    done();
+  });
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== back && e.key !== fwd) return;
+    e.preventDefault();
+    step(e.key === fwd ? SPLITTER_STEP : -SPLITTER_STEP);
+    done();
+  });
 }

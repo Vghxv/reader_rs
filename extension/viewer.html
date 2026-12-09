@@ -12,7 +12,7 @@
 </head>
 <body data-view="margin">
   <header id="toolbar">
-    <button id="sideBtn" class="icon" aria-label="Sidebar" aria-controls="sidebar" aria-expanded="false" title="Bookmarks (B), groups (G), Google AI (A)">
+    <button id="sideBtn" class="icon" aria-label="Panels" aria-expanded="false" title="Show or hide panels: Bookmarks (B), Groups (G), Google AI (A)">
       <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M6 2.5v11"/></svg>
     </button>
     <h1 id="docTitle">PDF Notes</h1>
@@ -23,12 +23,8 @@
     </form>
     <div class="group" aria-label="Zoom">
       <button id="zoomOut" aria-label="Zoom out" title="Zoom out (Ctrl −)">−</button>
-      <button id="zoomLabel" title="Fit to width (Ctrl 0)">Fit</button>
+      <button id="zoomLabel" title="Fit to width (F or Ctrl 0)">Fit</button>
       <button id="zoomIn" aria-label="Zoom in" title="Zoom in (Ctrl +)">+</button>
-    </div>
-    <div class="group seg" id="viewToggle" aria-label="Notes view">
-      <button data-view="margin" title="Notes beside their highlights (V)">Margin</button>
-      <button data-view="document" title="All notes as one document (V)">Document</button>
     </div>
     <button id="exportBtn" title="Copy all notes as Markdown and save a .notes.md file">Export</button>
     <button id="themeBtn" class="icon" aria-label="Dark pages" title="Dark pages (T)">
@@ -41,45 +37,61 @@
   <div id="banners"></div>
 
   <main id="main">
-    <aside id="sidebar" hidden aria-label="Sidebar">
-      <div class="side-tabs" role="tablist">
-        <button role="tab" data-tab="bookmarks" aria-controls="panel-bookmarks" title="Bookmarks (B)">Bookmarks</button>
-        <button role="tab" data-tab="groups" aria-controls="panel-groups" title="Groups (G)">Groups</button>
-        <button role="tab" data-tab="ai" aria-controls="panel-ai" title="Google AI (A)">Google AI</button>
-        <button class="side-close" aria-label="Close sidebar" title="Close">×</button>
-      </div>
-      <div class="side-panel" id="panel-bookmarks" role="tabpanel"><p class="side-empty">Loading bookmarks…</p></div>
-      <div class="side-panel" id="panel-groups" role="tabpanel" hidden></div>
-      <div class="side-panel" id="panel-ai" role="tabpanel" hidden>
-        <form id="aiForm">
-          <input id="aiQuery" type="search" placeholder="Ask Google AI" aria-label="Question for Google AI" autocomplete="off">
-          <button type="button" id="aiOpen" class="icon" aria-label="Open in a new tab" title="Open in a new tab">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4"/></svg>
-          </button>
-        </form>
-        <div id="aiMode" class="seg" aria-label="Answer type">
-          <button data-mode="ai" title="Google's AI Mode answer">AI Mode</button>
-          <button data-mode="web" title="Regular results (may include an AI Overview)">Search</button>
+    <section id="dock-left" class="dock" data-dock="left" hidden aria-label="Left panels">
+      <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close left panels" title="Close">×</button></div>
+      <div class="dock-body">
+        <div class="dock-panel" id="panel-bookmarks" role="tabpanel"><p class="side-empty">Loading bookmarks…</p></div>
+        <div class="dock-panel" id="panel-groups" role="tabpanel" hidden></div>
+        <div class="dock-panel" id="panel-ai" role="tabpanel" hidden>
+          <form id="aiForm">
+            <input id="aiQuery" type="search" placeholder="Ask Google AI" aria-label="Question for Google AI" autocomplete="off">
+            <button type="button" id="aiOpen" class="icon" aria-label="Open in a new tab" title="Open in a new tab">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M12 9.5v4H2.5V4h4"/></svg>
+            </button>
+          </form>
+          <div id="aiMode" class="seg" aria-label="Answer type">
+            <button data-mode="ai" title="Google's AI Mode answer">AI Mode</button>
+            <button data-mode="web" title="Regular results (may include an AI Overview)">Search</button>
+          </div>
+          <div id="aiEmpty" class="side-empty">
+            <p>Select a word or passage, then right-click and choose <b>Ask Google AI</b>, or press <kbd>A</kbd>.</p>
+            <p>You can also type a question above. Answers come from google.com, so this needs the internet.</p>
+          </div>
+          <iframe id="aiFrame" hidden title="Google AI answer" allow="clipboard-write"></iframe>
         </div>
-        <div id="aiEmpty" class="side-empty">
-          <p>Select a word or passage, then right-click and choose <b>Ask Google AI</b>, or press <kbd>A</kbd>.</p>
-          <p>You can also type a question above. Answers come from google.com, so this needs the internet.</p>
+      </div>
+    </section>
+    <div id="split-left" class="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize left panels" tabindex="0"></div>
+    <div id="centre">
+      <div id="pdfPane">
+        <div id="viewerContainer">
+          <div id="viewer" class="pdfViewer"></div>
+          <svg id="connectors" hidden aria-hidden="true"></svg>
+          <div id="notesColumn" hidden></div>
         </div>
-        <iframe id="aiFrame" hidden title="Google AI answer" allow="clipboard-write"></iframe>
+        <div id="dropZones" aria-hidden="true">
+          <div class="drop-zone" data-dock="left"><span>Left</span></div>
+          <div class="drop-zone" data-dock="right"><span>Right</span></div>
+          <div class="drop-zone" data-dock="bottom"><span>Bottom</span></div>
+        </div>
       </div>
-    </aside>
-    <div id="sideSplitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
-    <div id="pdfPane">
-      <div id="viewerContainer">
-        <div id="viewer" class="pdfViewer"></div>
-        <svg id="connectors" hidden aria-hidden="true"></svg>
-        <div id="notesColumn" hidden></div>
+      <div id="split-bottom" class="splitter" hidden role="separator" aria-orientation="horizontal" aria-label="Resize bottom panels" tabindex="0"></div>
+      <section id="dock-bottom" class="dock" data-dock="bottom" hidden aria-label="Bottom panels">
+        <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close bottom panels" title="Close">×</button></div>
+        <div class="dock-body"></div>
+      </section>
+    </div>
+    <div id="split-right" class="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize right panels" tabindex="0"></div>
+    <section id="dock-right" class="dock" data-dock="right" hidden aria-label="Right panels">
+      <div class="dock-tabs" role="tablist"><button class="dock-close" aria-label="Close right panels" title="Close">×</button></div>
+      <div class="dock-body">
+        <div class="dock-panel" id="panel-document" role="tabpanel" hidden>
+          <div id="docWrap" hidden>
+            <div id="docPane"></div>
+          </div>
+        </div>
       </div>
-    </div>
-    <div id="splitter" hidden role="separator" aria-orientation="vertical" aria-label="Resize notes" tabindex="0"></div>
-    <div id="docWrap" hidden>
-      <div id="docPane"></div>
-    </div>
+    </section>
   </main>
 
   <section id="landing" hidden>
@@ -96,6 +108,7 @@
     <button data-act="note" class="act">Note <kbd>N</kbd></button>
     <button data-act="highlight" class="act">Highlight <kbd>H</kbd></button>
     <button data-act="ask" class="act" title="Ask Google AI about the selection">Ask <kbd>A</kbd></button>
+    <button data-act="read" class="act" title="Speed-read the selection, one word at a time">Read <kbd>R</kbd></button>
   </div>
 
   <div id="help" hidden role="dialog" aria-label="Keyboard shortcuts">
@@ -105,6 +118,7 @@
         <dt><kbd>N</kbd></dt><dd>Note on the selected text</dd>
         <dt><kbd>H</kbd></dt><dd>Highlight the selected text without a note</dd>
         <dt><kbd>A</kbd></dt><dd>Ask Google AI about the selected text (also on right-click)</dd>
+        <dt><kbd>R</kbd></dt><dd>Speed-read the selected text, or the whole page if nothing is selected</dd>
         <dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>Highlight colour (recolours the active note if nothing is selected)</dd>
         <dt><kbd>Esc</kbd></dt><dd>Stop editing; press again to show all groups</dd>
         <dt><kbd>Enter</kbd></dt><dd>Edit the active note</dd>
@@ -113,12 +127,15 @@
         <dt><kbd>U</kbd> or <kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Undo the last change to your notes</dd>
         <dt><kbd>Ctrl</kbd> <kbd>R</kbd></dt><dd>Redo</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>⌫</kbd></dt><dd>Delete the note you're typing in</dd>
-        <dt><kbd>V</kbd></dt><dd>Switch between Margin and Document view</dd>
+        <dt><kbd>V</kbd></dt><dd>Open or close the Document view</dd>
+        <dt><kbd>M</kbd></dt><dd>Margin view; press again to hide the margin notes</dd>
         <dt><kbd>\</kbd></dt><dd>Hide or show notes</dd>
         <dt><kbd>B</kbd> <kbd>G</kbd></dt><dd>Bookmarks, Groups (also highlight opacity, and hiding empty note boxes)</dd>
+        <dt>Drag a tab</dt><dd>Move a panel to the left, right or bottom, or reorder its tabs</dd>
         <dt><kbd>P</kbd></dt><dd>Go to page</dd>
         <dt><kbd>T</kbd></dt><dd>Dark or light pages</dd>
         <dt><kbd>Ctrl</kbd> <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>Zoom in, out, fit width</dd>
+        <dt><kbd>F</kbd></dt><dd>Fit to width</dd>
       </dl>
       <h2>In a note</h2>
       <dl>
@@ -128,7 +145,36 @@
         <dt><kbd>⌫</kbd> in an empty thought</dt><dd>Remove it</dd>
         <dt><kbd>Ctrl</kbd> <kbd>Home</kbd> / <kbd>End</kbd></dt><dd>Document view: jump into the first / last note (works when you're not typing too)</dd>
       </dl>
+      <h2>Speed reading</h2>
+      <dl>
+        <dt><kbd>Space</kbd></dt><dd>Pause (shows the sentence you're in) or play</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back to the start of the sentence, or on to the next one</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Faster / slower (360–900 words a minute; the mouse wheel works too)</dd>
+        <dt><kbd>R</kbd></dt><dd>Start again</dd>
+        <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Reading a page: next / previous page</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Stop</dd>
+      </dl>
       <p class="fine">Notes support Markdown and math: <code>**bold**</code>, <code>- list</code>, <code>$e^{i\pi}$</code>, <code>$$\int x\,dx$$</code>.</p>
+    </div>
+  </div>
+  <div id="rsvp" hidden role="dialog" aria-modal="true" aria-label="Speed reading">
+    <div class="rsvp-card" tabindex="-1">
+      <div class="rsvp-stage" title="Pause or play (Space)">
+        <div class="rsvp-word" aria-hidden="true"><span class="l"></span><span class="p"></span><span class="r"></span></div>
+      </div>
+      <p class="rsvp-context" hidden></p>
+      <div class="rsvp-progress" aria-hidden="true"><div></div></div>
+      <div class="rsvp-bar">
+        <button type="button" class="rsvp-play">Pause</button>
+        <span class="rsvp-label"></span>
+        <span class="rsvp-left"></span>
+        <label class="rsvp-speed">
+          <input type="range" min="360" max="900" step="30" aria-label="Words per minute">
+          <output></output>
+        </label>
+        <button type="button" class="rsvp-close" aria-label="Close" title="Close (Esc)">×</button>
+      </div>
+      <p class="rsvp-hint"></p>
     </div>
   </div>
   <div id="toast" hidden role="status"></div>
