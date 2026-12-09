@@ -5,7 +5,7 @@ or use the small bar that appears under the selection (Note, Highlight, Ask, and
 Each note stays tied to its highlight. Hover a note and its highlight lights up, and the other way around.
 Notes are saved next to the PDF as `paper.pdf.notes.json`. Everything works offline.
 
-There are two ways to look at the notes. Press **V** to switch:
+There are two ways to look at the notes. Press **M** for Margin, **V** to open or close Document:
 
 - **Margin**: each note sits beside its highlight and scrolls with the page.
 - **Document**: all notes as one continuous text in reading order. You can write free-standing thoughts
@@ -82,7 +82,7 @@ Also in the viewer:
 | `D`, `Delete` or `Backspace` | Delete the active note |
 | `Ctrl+Shift+Backspace` | Delete the note you're typing in |
 | `U` or `Ctrl+Z`, `Ctrl+R` | Undo, redo (note changes: new, delete, colour, typing, colour names). `Ctrl+Y` and `Ctrl+Shift+Z` also redo |
-| `V`, `\` | Switch view, hide notes |
+| `V`, `M`, `\` | Open/close Document, Margin (again: hide it), hide notes |
 | `B`, `G`, `P`, `T` | Bookmarks, Groups, go to page, dark/light pages |
 | `Ctrl` `+` `−` `0`, `F` | Zoom in, out, fit width (`F` also fits; `Ctrl` + scroll wheel also zooms) |
 | `?` | All shortcuts |

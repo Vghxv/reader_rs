@@ -174,9 +174,6 @@ function currentView() {
 function applyView() {
   const name = currentView();
   document.body.dataset.notesHidden = String(prefs.notesHidden);
-  for (const b of $('viewToggle').querySelectorAll('button')) {
-    b.setAttribute('aria-pressed', String(b.dataset.view === name));
-  }
   const want = prefs.notesHidden ? null : views[name];
   if (want === view) return;
   const active = document.activeElement;
@@ -191,6 +188,11 @@ function applyView() {
   view.mount();
   highlights.updateMarker();
   if (linking.active) linking.setActive(linking.active, 'keys');
+}
+
+/** True if `name`'s notes are on screen (not just the view picked while notes are hidden). */
+function showing(name) {
+  return !prefs.notesHidden && currentView() === name;
 }
 
 function setView(name) {
@@ -334,7 +336,6 @@ function escape() {
 function wireUi() {
   wireSaveStatus();
 
-  for (const b of $('viewToggle').querySelectorAll('button')) b.addEventListener('click', () => setView(b.dataset.view));
   $('zoomIn').addEventListener('click', () => pdfView.zoomBy(ZOOM_STEP));
   $('zoomOut').addEventListener('click', () => pdfView.zoomBy(1 / ZOOM_STEP));
   $('zoomLabel').addEventListener('click', () => pdfView.fit());
@@ -396,7 +397,8 @@ function wireUi() {
     focusPage: () => pageNav.focus(),
     toggleTheme,
     deleteActive: () => !!linking.active && (deleteNote(linking.active), true),
-    toggleView: () => setView(currentView() === 'margin' ? 'document' : 'margin'),
+    toggleDocument: () => setView(showing('document') ? 'margin' : 'document'),
+    toggleMargin: () => (showing('margin') ? toggleNotes() : setView('margin')),
     toggleNotes,
     jump,
     editActive: () => !!linking.active && (linking.requestEdit(linking.active), true),

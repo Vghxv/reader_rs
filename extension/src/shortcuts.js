@@ -11,8 +11,8 @@ export const ZOOM_STEP = 1.15;
  * @param {object} act  the viewer's actions:
  *   zoomBy(factor), fit(), history(dir: -1|1), editEdge('first'|'last') → used?,
  *   escape(), toggleHelp(), note() → used?, highlight() → used?, color(index 0–3), ask(),
- *   togglePanel(panel), focusPage(), toggleTheme(), deleteActive() → used?, toggleView(),
- *   toggleNotes(), jump(dir: -1|1), editActive() → used?, rsvp()
+ *   togglePanel(panel), focusPage(), toggleTheme(), deleteActive() → used?, toggleDocument(),
+ *   toggleMargin(), toggleNotes(), jump(dir: -1|1), editActive() → used?, rsvp()
  */
 export function installShortcuts(act) {
   const withCtrl = {
@@ -41,7 +41,8 @@ export function installShortcuts(act) {
     d: () => act.deleteActive(),
     delete: () => act.deleteActive(),
     backspace: () => act.deleteActive(),
-    v: () => act.toggleView(),
+    v: () => (act.toggleDocument(), true),
+    m: () => (act.toggleMargin(), true),
     '\\': () => act.toggleNotes(),
     j: () => act.jump(1),
     k: () => act.jump(-1),
